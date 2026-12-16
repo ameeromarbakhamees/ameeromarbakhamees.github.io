@@ -245,8 +245,8 @@
 
   /* build full-image sets */
   var fasihFull=[], nabatiFull=[];
-  for(var i=1;i<=10;i++) fasihFull.push('fasih/full/f'+pad(i)+'.webp');
-  for(var j=1;j<=71;j++) nabatiFull.push('nabati/full/poem_'+pad(j)+'.webp');
+  for(var i=1;i<=10;i++) fasihFull.push('f'+pad(i)+'.webp');
+  for(var j=1;j<=71;j++) nabatiFull.push('poem_'+pad(j)+'.webp');
 
   function buildGrid(gridId,count,thumbFn,cellCls,alt){
     var grid=document.getElementById(gridId);
@@ -258,8 +258,8 @@
       grid.appendChild(b);
     }
   }
-  buildGrid('fgrid',10,function(k){return 'fasih/thumb/f'+pad(k+1)+'.webp';},'c-fasih','بطاقة فصيح');
-  buildGrid('ngrid',71,function(k){return 'nabati/thumb/poem_'+pad(k+1)+'.webp';},'c-nabati','بطاقة نبطي');
+  buildGrid('fgrid',10,function(k){return 'f'+pad(k+1)+'.webp';},'c-fasih','بطاقة فصيح');
+  buildGrid('ngrid',71,function(k){return 'poem_'+pad(k+1)+'.webp';},'c-nabati','بطاقة نبطي');
 
   /* lightbox (shared) */
   var lb=document.getElementById('lb'), lbimg=document.getElementById('lbimg'), lbc=document.getElementById('lbc');
