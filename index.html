@@ -58,9 +58,21 @@
   section{scroll-margin-top:68px}
   .inner.pad{padding-block:clamp(28px,5vh,52px)}
   .shead{text-align:center;margin-bottom:clamp(16px,3vh,22px)}
-  .eyebrow{display:inline-block;font-weight:700;font-size:12px;margin-bottom:5px}
+  .eyebrow{display:block;font-weight:700;font-size:12px;margin-bottom:9px}
   .shead h2{font-family:var(--disp);font-weight:700;font-size:clamp(23px,5.4vw,32px);margin:0;line-height:1.35}
   .shead p{margin:.35rem 0 0;font-size:14px}
+  /* framed title plates (manuscript-cartouche touch) — sit on dark bands */
+  .plate{display:inline-block;border:1.5px solid rgba(216,184,105,.55);border-radius:12px;padding:9px 30px;
+         font-family:var(--disp);font-weight:700;font-size:clamp(22px,5vw,30px);color:var(--onoud);
+         background:rgba(247,239,221,.06);box-shadow:0 10px 26px rgba(0,0,0,.24)}
+  .bookplate{display:inline-block;border:1.5px solid rgba(216,184,105,.55);border-radius:12px;overflow:hidden;
+             background:rgba(247,239,221,.06);box-shadow:0 10px 26px rgba(0,0,0,.24)}
+  .bookplate .bp-top{font-size:13px;font-weight:700;color:var(--goldL);padding:7px 24px;
+                     background:rgba(216,184,105,.13);border-bottom:1px solid rgba(216,184,105,.45)}
+  .bookplate .bp-name{font-family:var(--disp);font-weight:700;font-size:clamp(21px,4.8vw,28px);color:var(--onoud);padding:11px 28px}
+  .orn{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;color:var(--goldL);font-size:11px}
+  .orn::before,.orn::after{content:"";height:1px;width:40px;background:currentColor;opacity:.5}
+  .buy .bt.sub{margin-top:18px;font-size:13px;color:var(--onoudSoft)}
 
   /* oud bands (fasih + ghinai) */
   .oudband{background:linear-gradient(170deg,var(--oud),var(--oud2))}
@@ -69,10 +81,10 @@
   .oudband .shead p{color:var(--onoudSoft)}
 
   /* thumbnail grid (shared) */
-  .grid{display:grid;gap:10px}
-  .grid.g-fasih{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
-  .grid.g-nabati{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
-  @media(max-width:420px){.grid{grid-template-columns:repeat(2,1fr)!important}}
+  .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+  .grid.g-fasih .cell{flex:1 1 118px;max-width:146px}
+  .grid.g-nabati .cell{flex:1 1 128px;max-width:158px}
+  @media(max-width:440px){.grid .cell{flex:0 0 calc(50% - 5px);max-width:none}}
   .cell{padding:0;border:0;cursor:pointer;background:none;border-radius:11px;overflow:hidden;
         box-shadow:0 8px 20px rgba(0,0,0,.26);transition:transform .16s ease}
   .cell.c-fasih{aspect-ratio:9/16;border:1px solid rgba(247,239,221,.28)}
@@ -85,6 +97,7 @@
   .buy{margin-top:20px}
   .buy .bt{text-align:center;font-weight:700;font-size:14px;color:var(--onoudSoft);margin-bottom:10px}
   .buygrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .buygrid + .buygrid{margin-top:10px}
   @media(max-width:360px){.buygrid{grid-template-columns:1fr}}
   .store{display:flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;
          background:var(--cream);color:var(--oud2);border-radius:12px;padding:13px 14px;font-weight:700;font-size:14.5px;
@@ -143,7 +156,7 @@
   <div class="inner">
     <img class="avatar" src="me.webp" alt="أمير عمر باخميس">
     <div class="kick">أمير عمر باخميس</div>
-    <h1>شِعرٌ ومُختارات</h1>
+    <h1>أعمالٌ أدبيّة</h1>
     <p class="by">فصيحٌ · نبطيّ · غنائيّ</p>
     <div class="social">
       <a href="https://www.snapchat.com/add/ameeromar_1997" target="_blank" rel="noopener" aria-label="Snapchat"><svg viewBox="0 0 24 24"><path d="M12.206.793c.99 0 4.347.276 5.93 3.821.529 1.193.403 3.219.299 4.847l-.003.06c-.012.18-.022.345-.03.51.075.045.203.09.401.09.3-.016.659-.12 1.033-.301.165-.088.344-.104.464-.104.182 0 .359.029.509.09.45.149.734.479.734.838.015.449-.39.839-1.213 1.168-.089.029-.209.075-.344.119-.45.135-1.139.36-1.333.81-.09.224-.061.524.12.868l.015.015c.06.136 1.526 3.475 4.791 4.014.255.044.435.27.42.509 0 .075-.015.149-.045.225-.24.569-1.273.988-3.146 1.271-.059.091-.12.375-.164.57-.029.179-.074.36-.134.553-.076.271-.27.405-.555.405h-.03c-.135 0-.329-.031-.57-.075-.36-.075-.81-.149-1.38-.149-.329 0-.659.03-1.004.09-.645.104-1.189.464-1.728.839-.779.539-1.574 1.08-2.797 1.08l-.24-.004c-1.223 0-2.023-.54-2.798-1.08-.539-.374-1.083-.73-1.728-.834-.345-.061-.675-.09-1.004-.09-.569 0-1.02.089-1.38.149-.24.044-.434.075-.57.075-.284 0-.479-.134-.555-.405-.059-.193-.104-.374-.134-.553-.044-.195-.105-.479-.164-.57-1.873-.283-2.906-.702-3.146-1.271-.03-.076-.045-.15-.045-.225-.015-.239.165-.465.42-.509 3.265-.539 4.731-3.878 4.791-4.014l.015-.015c.181-.344.21-.644.12-.868-.194-.45-.883-.675-1.333-.81-.135-.044-.255-.09-.344-.119-.823-.329-1.228-.719-1.213-1.168 0-.359.284-.689.734-.838.15-.061.327-.09.509-.09.12 0 .299.016.464.104.374.181.733.285 1.033.301.198 0 .326-.045.401-.09-.008-.165-.018-.33-.03-.51l-.003-.06c-.104-1.628-.23-3.654.299-4.847C7.859 1.069 11.216.793 12.206.793z"/></svg></a>
@@ -169,7 +182,11 @@
   <div class="inner pad">
     <div class="shead">
       <span class="eyebrow">فصيح</span>
-      <h2>مقتطفات ديوان «لِيَقرأَ الحبُّ في عَينيكِ أكوابَه»</h2>
+      <div class="bookplate">
+        <div class="bp-top">مِن ديوان</div>
+        <div class="bp-name">لِيَقرأَ الحبُّ في عَينيكِ أكوابَه</div>
+      </div>
+      <div class="orn"><span>◆</span></div>
     </div>
     <div class="grid g-fasih" id="fgrid"></div>
 
@@ -184,13 +201,15 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
           <span>دار كيان<small>نسخة إلكترونية</small></span>
         </a>
+      </div>
+      <div class="buygrid">
         <a class="store" href="https://amzn.eu/d/0g8lEfpX" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-          <span>أمازون<small>Amazon</small></span>
+          <span>أمازون<small>نسخة ورقية</small></span>
         </a>
         <a class="store" href="https://www.noon.com/saudi-ar/product/Z05CC1A93CC616CA2DA1BZ/p/?o=d51f4b5261095dfd" target="_blank" rel="noopener">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
-          <span>نون<small>noon</small></span>
+          <span>نون<small>نسخة ورقية</small></span>
         </a>
       </div>
     </div>
@@ -206,8 +225,8 @@
   <div class="inner pad">
     <div class="shead">
       <span class="eyebrow">نبطيّ</span>
-      <h2>شِعرٌ نبطيّ</h2>
-      <p>أبياتٌ قصيرة — انقر البطاقة لعرضها كاملة</p>
+      <div class="plate">مُختارات نبطيّة</div>
+      <div class="orn"><span>◆</span></div>
     </div>
     <div class="grid g-nabati" id="ngrid"></div>
     <a class="ytcard yt-on-brown" href="https://www.youtube.com/playlist?list=PLWTNG9Gf1wjc" target="_blank" rel="noopener">
@@ -221,8 +240,8 @@
   <div class="inner pad">
     <div class="shead">
       <span class="eyebrow">غنائيّ</span>
-      <h2>أغانٍ</h2>
-      <p>كلماتٌ من شِعري — تُفتح على يوتيوب</p>
+      <div class="plate">أشعارٌ مُغنّاة</div>
+      <div class="orn"><span>◆</span></div>
     </div>
     <div class="songs" id="songs"></div>
   </div>
