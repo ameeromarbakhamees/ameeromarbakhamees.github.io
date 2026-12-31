@@ -170,6 +170,7 @@ a{color:var(--oud-deep)}
 .cover .sadr{align-self:flex-start}
 .cover .ajz{align-self:flex-end;color:var(--ajz-night)}
 .cover .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:clamp(24px,3vw,38px)}
+.cover picture{display:block}
 .eyes{width:100%;aspect-ratio:1126/912;object-fit:cover;object-position:top center;
       -webkit-mask-image:radial-gradient(118% 108% at 50% 42%,#000 48%,transparent 82%);
       mask-image:radial-gradient(118% 108% at 50% 42%,#000 48%,transparent 82%)}
@@ -224,6 +225,7 @@ a{color:var(--oud-deep)}
       text-underline-offset:4px;min-height:44px;border-radius:6px;display:inline-flex;align-items:center}
 .tool:hover{color:var(--oud)}
 .buybox{position:sticky;top:84px}
+.buybox picture{display:block}
 .buybox .coverimg{box-shadow:0 18px 44px rgba(58,44,40,.3);border-radius:2px;width:100%}
 .buybox .btn{width:100%;margin-top:18px}
 .stores{margin-top:22px}
@@ -729,7 +731,8 @@ def poem_page(p, prev_p, next_p):
     if p['kind'] == 'fasih':
         buybar = (
           '<div class="buybar"><div class="pwrap">'
-          '<img src="../../diwan-cover-300.jpg" width="300" height="426" loading="lazy" alt="غلاف ديوان %s">'
+          '<picture><source type="image/webp" srcset="../../diwan-cover-300.webp">'
+          '<img src="../../diwan-cover-300.jpg" width="300" height="426" loading="lazy" alt="غلاف ديوان %s"></picture>'
           '<span class="t">%s</span>'
           '<a class="btn btn-fill" href="%s" target="_blank" rel="noopener">اقتنِه</a>'
           '</div></div>') % (e(diwan['title']), e(diwan['title']), e(diwan['stores'][0]['url']))
@@ -885,8 +888,12 @@ def build():
       '<a class="btn btn-line" href="%s" target="_blank" rel="noopener">%s%s</a>'
       '</div></div>'
       '<div class="eyes-col">'
+      '<picture>'
+      '<source type="image/webp" srcset="hero-eyes-480.webp 480w, hero-eyes.webp 820w" '
+      'sizes="(max-width:860px) 100vw, 46vw">'
       '<img class="eyes" src="hero-eyes.jpg" srcset="hero-eyes-480.jpg 480w, hero-eyes.jpg 820w" '
       'sizes="(max-width:860px) 100vw, 46vw" width="1126" height="912" alt="" fetchpriority="high">'
+      '</picture>'
       '</div></div></section>'
     ) % ((' style="--fs:%s"' % round(26.0 / max(visual_len(h) for h in COVER_BAYT_RAW), 3))
            if max(visual_len(h) for h in COVER_BAYT_RAW) > 26 else '',
@@ -926,9 +933,12 @@ def build():
       '<span class="count" id="count" aria-live="polite">1 من %d</span>'
       '</div></div>'
       '<aside class="buybox" id="buy">'
+      '<picture>'
+      '<source type="image/webp" srcset="diwan-cover-300.webp 300w, diwan-cover.webp 492w" sizes="320px">'
       '<img class="coverimg" src="diwan-cover.jpg" '
       'srcset="diwan-cover-300.jpg 300w, diwan-cover.jpg 492w" sizes="320px" '
       'width="492" height="700" loading="lazy" alt="غلاف ديوان %s">'
+      '</picture>'
       '<a class="btn btn-oud" href="%s" target="_blank" rel="noopener">اقتنِ الديوان</a>'
       '<div class="stores">%s</div>'
       '<a class="ytlink" href="%s" target="_blank" rel="noopener">%s</a>'
