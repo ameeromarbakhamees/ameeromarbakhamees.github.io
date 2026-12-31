@@ -336,10 +336,7 @@ AR_RANGE = ('U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+2010-2011,'
 # المسافة U+0020 مستثناة عمدًا: لولا ذلك لحُمِّل كل ملف لاتيني لأن المسافة في كل سطر
 LAT_RANGE = 'U+0021-00FF,U+2000-206F,U+2212'
 
-FONTS = ''.join(
-    "@font-face{font-family:'%s';font-style:normal;font-weight:%s;font-display:swap;"
-    "src:url(fonts/%s) format('woff2');unicode-range:%s}" % (fam, w, f, rng)
-    for fam, w, f, rng in [
+FACES = [
         ('Amiri', '400', 'amiri-400-arabic.woff2', AR_RANGE),
         ('Amiri', '400', 'amiri-400-latin.woff2', LAT_RANGE),
         ('Amiri', '700', 'amiri-700-arabic.woff2', AR_RANGE),
@@ -351,7 +348,16 @@ FONTS = ''.join(
         ('Tajawal', '700', 'tajawal-700-arabic.woff2', AR_RANGE),
         ('Tajawal', '700', 'tajawal-700-latin.woff2', LAT_RANGE),
         ('Reem Kufi', '700', 'reemkufi-700-arabic.woff2', AR_RANGE),
-    ])
+]
+
+def fonts_css(base=''):
+    """base يجب أن يكون '../../' في صفحات المقاطع، وإلا طُلب الخطّ من /f/8/fonts/."""
+    return ''.join(
+        "@font-face{font-family:'%s';font-style:normal;font-weight:%s;font-display:swap;"
+        "src:url(%sfonts/%s) format('woff2');unicode-range:%s}" % (fam, w, base, f, rng)
+        for fam, w, f, rng in FACES)
+
+FONTS = fonts_css()
 
 ICONS = {
     'إنستغرام': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163C8.74 0 8.333.015 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.74 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.015 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>',
@@ -723,7 +729,7 @@ def poem_page(p, prev_p, next_p):
       '<footer class="foot"><div class="pwrap" style="padding-block:28px 34px;text-align:center">'
       '<a href="%s" target="_blank" rel="noopener" dir="ltr">%s</a></div></footer>\n'
       '<script>%s</script>\n</body>\n</html>\n'
-    ) % (e(title), e(desc), e(url), FONTS, CSS, PAGE_CSS,
+    ) % (e(title), e(desc), e(url), fonts_css('../../'), CSS, PAGE_CSS,
          kind, e(site['poet']['name']), kind, kind,
          '<div class="poem">%s</div>' % ''.join(
              '<div class="bayt"><span class="sadr">%s</span><span class="ajz">%s</span></div>'
