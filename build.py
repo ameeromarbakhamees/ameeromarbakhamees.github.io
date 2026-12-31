@@ -1,0 +1,608 @@
+#!/usr/bin/env python3
+"""يولّد index.html من data/poems.json و data/site.json. شغّله: python3 build.py
+
+لا يكتب في data/ إطلاقًا — نصوص أمير لا يمسّها هذا السكربت.
+"""
+import io, json, html, os, re
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+def load(name):
+    return json.load(io.open(os.path.join(ROOT, 'data', name), encoding='utf-8'))
+
+poems = load('poems.json')
+site  = load('site.json')
+e = html.escape
+
+fasih  = sorted([p for p in poems if p['kind'] == 'fasih'],  key=lambda p: p['number'])
+nabati = sorted([p for p in poems if p['kind'] == 'nabati'], key=lambda p: p['number'])
+diwan  = site['diwans'][0]
+
+# بيت الغلاف: من البطاقة f08 كما حدّده أمير
+COVER_BAYT = next(p for p in fasih if p['number'] == 8)['bayts'][1]
+
+HARAKAT = re.compile('[ً-ْـٰ]')
+def norm(s):
+    """تطبيع البحث: يتجاهل الحركات والتطويل، ويساوي أ/إ/آ/ا و ة/ه و ى/ي."""
+    s = HARAKAT.sub('', s)
+    s = re.sub('[أإآا]', 'ا', s)
+    return s.replace('ة', 'ه').replace('ى', 'ي').replace('ؤ', 'و').replace('ئ', 'ي')
+
+def bayt_count_label(n):
+    return 'بيتان' if n == 2 else '%d أبيات' % n
+
+# الحركات علامات متراكبة لا تأخذ عرضًا، فلا تُعدّ في قياس طول الشطر
+MARKS = re.compile('[ً-ْٰـ]')
+def visual_len(s):
+    return len(MARKS.sub('', s))
+
+def longest(p):
+    return max(visual_len(h) for b in p['bayts'] for h in b)
+
+def scale_for(p, fits):
+    """معامل تصغير لقصيدة طويلة الشطر، حتى لا ينكسر شطر على 360px."""
+    n = longest(p)
+    return 1.0 if n <= fits else max(0.72, round(fits / float(n), 3))
+
+def poem_html(p, cls='', fits=None):
+    rows = ''.join(
+        '<div class="bayt"><span class="sadr">%s</span><span class="ajz">%s</span></div>' % (e(s), e(a))
+        for s, a in p['bayts'])
+    style = ''
+    if fits:
+        sc = scale_for(p, fits)
+        if sc < 1.0:
+            style = ' style="--fs:%s"' % sc
+    return '<div class="poem %s"%s>%s</div>' % (cls, style, rows)
+
+# ───────────────────────── CSS ─────────────────────────
+CSS = """
+:root{
+  --night:#0D0909; --paper:#F1E9D6; --ink:#3A2C28; --soft:#5E4636;
+  --oud:#8E1E2C; --oud-deep:#6E1420; --ajz-night:#F2705F; --cream:#F6EEDC;
+  --nab-paper:#FFFAEB; --nab:#7D5A35; --nab-deep:#5B3F22;
+  --song:#241915; --gold:#D8B869;
+  --ui:Tajawal,system-ui,sans-serif; --disp:Amiri,Georgia,serif; --kufi:'Reem Kufi',Amiri,serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ui);
+     font-size:16px;line-height:1.7;direction:rtl;-webkit-text-size-adjust:100%}
+img{max-width:100%;height:auto;display:block}
+a{color:var(--oud-deep)}
+:focus-visible{outline:3px solid var(--oud);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;
+      padding-inline:max(18px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-left,0px))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;
+     min-height:46px;padding:13px 24px 7px;border-radius:6px;border:1px solid transparent;
+     font-family:var(--ui);font-weight:700;font-size:16px;text-decoration:none;cursor:pointer;
+     transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.btn-fill{background:var(--cream);color:var(--night);border-color:var(--cream)}
+.btn-fill:hover{background:#fff}
+.btn-line{background:transparent;color:var(--cream);border-color:rgba(246,238,220,.5)}
+.btn-line:hover{border-color:var(--cream)}
+.btn-oud{background:var(--oud);color:var(--cream);border-color:var(--oud)}
+.btn-oud:hover{background:var(--oud-deep)}
+
+/* الترويسة */
+.topbar{position:sticky;top:0;z-index:40;background:var(--night);color:var(--cream)}
+.topbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;
+              padding-block:12px;min-height:60px}
+.brand{display:inline-flex;align-items:center;min-height:44px;font-family:var(--disp);
+       font-weight:700;font-size:19px;color:var(--cream);text-decoration:none;white-space:nowrap}
+.nav{display:flex;gap:4px;flex-wrap:nowrap}
+.nav a{display:inline-flex;align-items:center;min-height:44px;padding:4px 13px 0;border-radius:6px;
+       color:var(--cream);opacity:.74;text-decoration:none;font-weight:500;font-size:15.5px;white-space:nowrap}
+.nav a:hover{opacity:1}
+.nav a[aria-current="true"]{opacity:1;background:rgba(246,238,220,.13);font-weight:700}
+@media(max-width:700px){
+  .topbar .wrap{flex-direction:column;align-items:stretch;gap:2px;padding-block:9px}
+  .brand{text-align:center;font-size:18px}
+  .nav{justify-content:center;gap:2px}
+  .nav a{padding-inline:10px;font-size:15px}
+}
+
+/* الغلاف */
+.cover{background:var(--night);color:var(--cream)}
+.cover .wrap{display:grid;grid-template-columns:1fr minmax(300px,46%);gap:clamp(24px,4vw,56px);
+             align-items:center;padding-block:clamp(36px,6vw,78px)}
+.cover h1{margin:0 0 clamp(18px,2.4vw,28px);font-family:var(--ui);font-weight:500;
+          font-size:clamp(20px,1.7vw,26px);line-height:1.5;color:var(--cream);opacity:.85}
+.cover .poem{font-family:var(--disp);font-size:max(15px,calc(clamp(27px,3.7vw,50px) * var(--fs,1)));line-height:1.68;
+             display:grid;gap:clamp(8px,1.2vw,16px)}
+.cover .sadr{align-self:flex-start}
+.cover .ajz{align-self:flex-end;color:var(--ajz-night)}
+.cover .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:clamp(24px,3vw,38px)}
+.eyes{width:100%;aspect-ratio:1126/912;object-fit:cover;object-position:top center;
+      -webkit-mask-image:radial-gradient(118% 108% at 50% 42%,#000 48%,transparent 82%);
+      mask-image:radial-gradient(118% 108% at 50% 42%,#000 48%,transparent 82%)}
+@media(max-width:860px){
+  .cover .wrap{grid-template-columns:1fr;gap:4px;padding-block:0 clamp(30px,7vw,44px)}
+  .cover .eyes-col{order:-1;
+    margin-inline:calc(-1 * max(18px,env(safe-area-inset-right,0px)))
+                  calc(-1 * max(18px,env(safe-area-inset-left,0px)))}
+  .eyes{-webkit-mask-image:linear-gradient(#000 62%,transparent 99%);
+        mask-image:linear-gradient(#000 62%,transparent 99%)}
+}
+
+/* عناوين الأقسام */
+.sec{padding-block:clamp(40px,6vw,76px)}
+.sec h2{margin:0 0 clamp(22px,3vw,34px);font-family:var(--kufi);font-weight:700;
+        font-size:clamp(26px,3vw,40px);line-height:1.3}
+
+/* البيت */
+.poem{font-family:var(--disp)}
+.bayt{display:flex;flex-direction:column}
+.fasih .poem{font-size:max(15px,calc(clamp(22px,2.9vw,37px) * var(--fs,1)));line-height:1.75;max-width:660px;
+             display:grid;gap:clamp(16px,2.6vw,34px)}
+.fasih .sadr{align-self:flex-start}
+.fasih .ajz{align-self:flex-end;color:var(--oud)}
+.nabati .poem{font-size:max(15px,calc(clamp(21px,2.1vw,27px) * var(--fs,1)));line-height:1.8;text-align:center;display:grid;gap:18px}
+.nabati .bayt{gap:2px}
+
+/* فصيح */
+.fasih{background:var(--paper)}
+.fasih h2{color:var(--oud)}
+.fasih .cols{display:grid;grid-template-columns:1fr 320px;gap:clamp(28px,4vw,60px);align-items:start}
+.fasih .cols>*{min-width:0}
+.read-col{min-width:0}
+.track{display:flex;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;gap:clamp(28px,4vw,60px);
+       scrollbar-width:none;-ms-overflow-style:none}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:center}
+.pager{display:flex;align-items:center;gap:14px;margin-top:clamp(22px,3vw,32px)}
+.pager button{width:46px;height:46px;border-radius:6px;background:transparent;cursor:pointer;
+              border:1px solid rgba(58,44,40,.28);color:var(--ink);font-size:21px;line-height:1;
+              display:grid;place-items:center;font-family:var(--ui)}
+.pager button:hover{border-color:var(--oud);color:var(--oud)}
+.pager .count{font-size:15px;color:var(--soft);font-weight:500}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tool{background:transparent;border:0;padding:12px 10px 6px;cursor:pointer;color:var(--oud-deep);
+      font-family:var(--ui);font-weight:700;font-size:15px;text-decoration:underline;
+      text-underline-offset:4px;min-height:44px;border-radius:6px;display:inline-flex;align-items:center}
+.tool:hover{color:var(--oud)}
+.buybox{position:sticky;top:84px}
+.buybox .coverimg{box-shadow:0 18px 44px rgba(58,44,40,.3);border-radius:2px;width:100%}
+.buybox .btn{width:100%;margin-top:18px}
+.stores{margin-top:22px}
+.stores h3{margin:18px 0 8px;font-size:15px;font-weight:700;color:var(--soft)}
+.stores a{display:flex;align-items:center;min-height:46px;padding:11px 14px 7px;
+          border:1px solid rgba(58,44,40,.2);border-radius:6px;margin-bottom:8px;
+          text-decoration:none;color:var(--ink);font-weight:500;font-size:16px;background:transparent}
+.stores a:hover{border-color:var(--oud);color:var(--oud)}
+.ytlink{display:inline-flex;align-items:center;min-height:44px;margin-top:18px;
+        font-size:15px;font-weight:700;color:var(--oud-deep)}
+@media(max-width:860px){
+  .fasih .cols{grid-template-columns:1fr}
+  .buybox{position:static;max-width:320px;margin-inline:auto}
+}
+
+/* نبطيّ */
+.nabati{background:var(--nab-paper)}
+.nabati h2{color:var(--nab-deep)}
+.search{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.search input{flex:1 1 260px;min-height:48px;padding:13px 16px 9px;border-radius:6px;
+              border:1px solid rgba(91,63,34,.35);background:#fff;color:var(--ink);
+              font-family:var(--ui);font-size:16px}
+.search input::placeholder{color:var(--nab)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.filters button{min-height:44px;padding:11px 16px 5px;border-radius:6px;cursor:pointer;
+                border:1px solid rgba(91,63,34,.35);background:transparent;color:var(--nab-deep);
+                font-family:var(--ui);font-weight:500;font-size:15px}
+.filters button[aria-pressed="true"]{background:var(--nab-deep);border-color:var(--nab-deep);
+                                     color:var(--nab-paper);font-weight:700}
+.nabati .cols{display:grid;grid-template-columns:1fr minmax(320px,42%);gap:clamp(24px,3vw,44px);align-items:start}
+.nabati .cols>*{min-width:0}
+.idx{list-style:none;margin:0;padding:0;border-top:1px solid rgba(91,63,34,.2)}
+.idx li{border-bottom:1px solid rgba(91,63,34,.2)}
+.idx details{width:100%}
+.idx summary{display:flex;align-items:baseline;gap:14px;padding:15px 2px 13px;cursor:pointer;
+             list-style:none;min-height:44px}
+.idx summary::-webkit-details-marker{display:none}
+.idx .num{font-size:15px;font-weight:700;color:var(--nab);min-width:28px;font-variant-numeric:tabular-nums}
+.idx .matla{flex:1;font-family:var(--disp);font-size:max(15px,calc(clamp(19px,1.6vw,23px) * var(--fs,1)));line-height:1.6;color:var(--ink)}
+.idx .cnt{font-size:15px;color:var(--nab);white-space:nowrap}
+.idx summary:hover .matla{color:var(--nab-deep)}
+.idx details[open] .matla{color:var(--nab-deep);font-weight:700}
+.idx li.sel .matla{color:var(--nab-deep);font-weight:700}
+.idx .body{padding:4px 2px 22px}
+.idx .body .ajz{color:var(--nab-deep)}
+.more-btn{margin-top:20px}
+.pane{position:sticky;top:84px;background:var(--nab-deep);color:var(--nab-paper);
+      border-radius:6px;padding:clamp(22px,3vw,34px)}
+.pane .poem{color:var(--nab-paper)}
+.pane .ajz{color:var(--gold)}
+.pane .meta{font-size:15px;color:rgba(255,250,235,.78);margin:0 0 16px}
+.empty{padding:26px 2px;font-size:16px;color:var(--nab-deep)}
+@media(max-width:900px){.nabati .cols{grid-template-columns:1fr}.pane{display:none}}
+
+/* غنائيّ */
+.ghinai{background:var(--song);color:var(--cream)}
+.ghinai h2{color:var(--gold)}
+.songs{list-style:none;margin:0;padding:0}
+.songs li{border-top:1px solid rgba(246,238,220,.16)}
+.songs li:last-child{border-bottom:1px solid rgba(246,238,220,.16)}
+.songrow{display:flex;align-items:center;gap:16px;width:100%;padding:16px 2px;background:transparent;
+         border:0;cursor:pointer;color:var(--cream);text-align:start;text-decoration:none;min-height:60px}
+.play{flex:none;width:48px;height:48px;border-radius:50%;background:var(--gold);color:var(--song);
+      display:grid;place-items:center}
+.play svg{width:19px;height:19px;fill:currentColor;margin-inline-start:3px}
+.songrow .stitle{font-family:var(--disp);font-weight:700;font-size:clamp(21px,2.2vw,28px)}
+.player:empty{display:none}
+.player{padding:0 0 18px}
+.player .frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#000}
+.player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+/* الشاعر */
+.poet{background:var(--paper)}
+.poet h2{color:var(--oud)}
+.poet .cols{display:grid;grid-template-columns:300px 1fr;gap:clamp(24px,4vw,52px);align-items:start}
+.poet .cols>*{min-width:0}
+.poet .photo{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:2px}
+.poet .name{font-family:var(--disp);font-weight:700;font-size:clamp(25px,2.6vw,34px);margin:0 0 12px}
+.poet .bio{font-size:17px;line-height:1.95;max-width:62ch;margin:0}
+.accounts{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px;padding:0;list-style:none}
+.accounts a{display:inline-flex;align-items:center;min-height:44px;padding:11px 16px 5px;
+            border:1px solid rgba(58,44,40,.2);border-radius:6px;text-decoration:none;
+            color:var(--ink);font-weight:500;font-size:15.5px}
+.accounts a:hover{border-color:var(--oud);color:var(--oud)}
+@media(max-width:760px){.poet .cols{grid-template-columns:1fr}.poet .photo{max-width:260px}}
+
+/* التذييل */
+.foot{background:var(--night);color:var(--cream)}
+.foot .wrap{padding-block:30px 38px;text-align:center}
+.foot a{color:var(--cream);opacity:.82;text-decoration:none;font-size:15.5px;
+        display:inline-flex;align-items:center;min-height:44px}
+.foot a:hover{opacity:1}
+
+.js .more{display:none}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important;animation:none!important}
+  .track{scroll-behavior:auto}
+}
+"""
+
+AR_RANGE = ('U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+2010-2011,'
+            'U+FB50-FDFF,U+FE70-FEFF')
+# المسافة U+0020 مستثناة عمدًا: لولا ذلك لحُمِّل كل ملف لاتيني لأن المسافة في كل سطر
+LAT_RANGE = 'U+0021-00FF,U+2000-206F,U+2212'
+
+FONTS = ''.join(
+    "@font-face{font-family:'%s';font-style:normal;font-weight:%s;font-display:swap;"
+    "src:url(fonts/%s) format('woff2');unicode-range:%s}" % (fam, w, f, rng)
+    for fam, w, f, rng in [
+        ('Amiri', '400', 'amiri-400-arabic.woff2', AR_RANGE),
+        ('Amiri', '400', 'amiri-400-latin.woff2', LAT_RANGE),
+        ('Amiri', '700', 'amiri-700-arabic.woff2', AR_RANGE),
+        ('Amiri', '700', 'amiri-700-latin.woff2', LAT_RANGE),
+        ('Tajawal', '400', 'tajawal-400-arabic.woff2', AR_RANGE),
+        ('Tajawal', '400', 'tajawal-400-latin.woff2', LAT_RANGE),
+        ('Tajawal', '500', 'tajawal-500-arabic.woff2', AR_RANGE),
+        ('Tajawal', '500', 'tajawal-500-latin.woff2', LAT_RANGE),
+        ('Tajawal', '700', 'tajawal-700-arabic.woff2', AR_RANGE),
+        ('Tajawal', '700', 'tajawal-700-latin.woff2', LAT_RANGE),
+        ('Reem Kufi', '700', 'reemkufi-700-arabic.woff2', AR_RANGE),
+    ])
+
+ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
+ICON_WA = ('<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">'
+           '<path d="M12.05 21.785h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374'
+           'a9.86 9.86 0 01-1.51-5.26C2.167 6.443 6.602 2.01 12.054 2.01c2.64 0 5.122 1.03 6.988 2.898'
+           'a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884zm5.422-7.403c-.297-.149-1.758-.867-2.03-.967'
+           '-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475'
+           '-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497'
+           '.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01'
+           '-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487'
+           '.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413'
+           '-.074-.124-.272-.198-.57-.347z"/></svg>')
+
+JS = r"""
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+
+  /* فصيح: مقتطف واحد في كل مرة */
+  var track=$('#track');
+  if(track){
+    var slides=$$('.slide',track), count=$('#count'), cur=0;
+    var smooth=function(){return matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'};
+    var label=function(){count.textContent=(cur+1)+' من '+slides.length};
+    var sync=function(){
+      var w=track.clientWidth||1;
+      cur=Math.min(slides.length-1,Math.max(0,Math.round(Math.abs(track.scrollLeft)/w)));
+      label();
+    };
+    var go=function(d){
+      cur=Math.min(slides.length-1,Math.max(0,cur+d));
+      slides[cur].scrollIntoView({block:'nearest',inline:'center',behavior:smooth()});
+      label();
+    };
+    $('#prev').addEventListener('click',function(){go(-1)});
+    $('#next').addEventListener('click',function(){go(1)});
+    track.addEventListener('scroll',function(){clearTimeout(track._t);track._t=setTimeout(sync,90)});
+    track.addEventListener('keydown',function(ev){
+      if(ev.key==='ArrowLeft'){ev.preventDefault();go(1)}
+      if(ev.key==='ArrowRight'){ev.preventDefault();go(-1)}
+    });
+    sync();
+
+    var textOf=function(i){
+      return $$('.bayt',slides[i]).map(function(b){
+        return b.children[0].textContent+'\n'+b.children[1].textContent}).join('\n\n');
+    };
+    var flash=function(btn,msg){
+      var old=btn.textContent;btn.textContent=msg;
+      setTimeout(function(){btn.textContent=old},2000);
+    };
+    $$('[data-copy]').forEach(function(b){
+      b.addEventListener('click',function(){
+        var payload=textOf(+b.dataset.copy)+'\n\n'+POET+'\n'+location.href;
+        (navigator.clipboard?navigator.clipboard.writeText(payload):Promise.reject())
+          .then(function(){flash(b,'نُسخت')},function(){flash(b,'تعذّر النسخ')});
+      });
+    });
+    $$('[data-share]').forEach(function(b){
+      b.addEventListener('click',function(){
+        var i=+b.dataset.share, url=location.href;
+        if(navigator.share){navigator.share({title:document.title,text:textOf(i),url:url}).catch(function(){})}
+        else if(navigator.clipboard){navigator.clipboard.writeText(url).then(function(){flash(b,'نُسخ الرابط')})}
+      });
+    });
+  }
+
+  /* نبطيّ: بحث وتصفية ولوح جانبي */
+  var idx=$('#idx');
+  if(idx){
+    var rows=$$('.row',idx), q=$('#q'), empty=$('#empty'), showall=$('#showall'),
+        pane=$('#pane'), filter='all', expanded=false;
+    var HARAKAT=/[ً-ْـٰ]/g;
+    var norm=function(s){
+      return s.replace(HARAKAT,'').replace(/[أإآا]/g,'ا')
+              .replace(/ة/g,'ه').replace(/ى/g,'ي')
+              .replace(/ؤ/g,'و').replace(/ئ/g,'ي');
+    };
+    var apply=function(){
+      var term=norm((q.value||'').trim()), shown=0, searching=term.length>0;
+      rows.forEach(function(r){
+        var ok=(filter==='all'||r.dataset.c===filter) && (!searching||r.dataset.t.indexOf(term)>-1);
+        var limited=!expanded && !searching && filter==='all' && r.classList.contains('more');
+        r.hidden=!ok||limited;
+        if(ok) shown++;
+      });
+      empty.hidden=shown>0;
+      showall.hidden=expanded||searching||filter!=='all';
+    };
+    q.addEventListener('input',apply);
+    showall.addEventListener('click',function(){expanded=true;apply()});
+    $$('.filters button').forEach(function(b){
+      b.addEventListener('click',function(){
+        filter=b.dataset.f;
+        $$('.filters button').forEach(function(o){o.setAttribute('aria-pressed',String(o===b))});
+        apply();
+      });
+    });
+
+    /* على الشاشات العريضة: القصيدة في اللوح الجانبي بدل فتحها في مكانها */
+    var wide=matchMedia('(min-width:901px)');
+    idx.addEventListener('click',function(ev){
+      var s=ev.target.closest('summary'); if(!s||!wide.matches) return;
+      ev.preventDefault();
+      var li=s.closest('.row');
+      $$('details',idx).forEach(function(d){d.open=false});
+      rows.forEach(function(r){r.classList.remove('sel')});
+      li.classList.add('sel');
+      pane.innerHTML='<p class="meta">قصيدة '+li.dataset.n+' · '+$('.cnt',li).textContent+'</p>'
+                     +$('.body',li).innerHTML;
+      pane.hidden=false;
+    });
+    wide.addEventListener('change',function(){if(!wide.matches){pane.hidden=true}});
+    apply();
+  }
+
+  /* غنائيّ: لا طلب إلى يوتيوب قبل الضغط */
+  $$('.songrow').forEach(function(a){
+    a.addEventListener('click',function(ev){
+      ev.preventDefault();
+      var box=$('.player',a.parentNode), wasOpen=!!box.firstChild;
+      $$('.player').forEach(function(p){p.innerHTML=''});
+      if(wasOpen) return;
+      box.innerHTML='<div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/'
+        +a.dataset.yt+'?autoplay=1&rel=0" title="'+$('.stitle',a).textContent
+        +'" allow="accelerometer;autoplay;encrypted-media;picture-in-picture" allowfullscreen></iframe></div>';
+    });
+  });
+
+  /* تمييز رابط القسم الحالي */
+  var links=$$('.nav a'),
+      secs=links.map(function(l){return document.getElementById(l.hash.slice(1))}).filter(Boolean);
+  if('IntersectionObserver' in window && secs.length){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(en){
+        if(!en.isIntersecting) return;
+        links.forEach(function(l){l.setAttribute('aria-current',String(l.hash==='#'+en.target.id))});
+      });
+    },{rootMargin:'-45% 0px -50% 0px',threshold:0});
+    secs.forEach(function(s){io.observe(s)});
+  }
+})();
+"""
+
+
+def build():
+    cover = (
+      '<section id="cover" class="cover"><div class="wrap">'
+      '<div class="text-col">'
+      '<h1>%s</h1>'
+      '<div class="poem"%s><div class="bayt"><span class="sadr">%s</span>'
+      '<span class="ajz">%s</span></div></div>'
+      '<div class="acts">'
+      '<a class="btn btn-fill" href="#buy">اقتنِ الديوان</a>'
+      '<a class="btn btn-line" href="%s" target="_blank" rel="noopener">%s%s</a>'
+      '</div></div>'
+      '<div class="eyes-col">'
+      '<img class="eyes" src="hero-eyes.jpg" srcset="hero-eyes-480.jpg 480w, hero-eyes.jpg 820w" '
+      'sizes="(max-width:860px) 100vw, 46vw" width="1126" height="912" alt="" fetchpriority="high">'
+      '</div></div></section>'
+    ) % (e(site['site']['title']),
+         (' style="--fs:%s"' % round(26.0 / max(visual_len(h) for h in COVER_BAYT), 3))
+           if max(visual_len(h) for h in COVER_BAYT) > 26 else '',
+         e(COVER_BAYT[0]), e(COVER_BAYT[1]),
+         e(site['whatsapp']['url']), ICON_WA, e(site['whatsapp']['label']))
+
+    slides = ''
+    for i, p in enumerate(fasih):
+        slides += ('<article class="slide" aria-label="مقتطف %d من %d">%s'
+                   '<div class="tools">'
+                   '<button class="tool" type="button" data-copy="%d">نسخ الأبيات</button>'
+                   '<button class="tool" type="button" data-share="%d">مشاركة</button>'
+                   '<a class="tool" href="img%d.webp" download>حفظ البطاقة</a>'
+                   '</div></article>') % (i + 1, len(fasih), poem_html(p, fits=34), i, i, p['number'])
+
+    groups = {}
+    for s in diwan['stores']:
+        groups.setdefault(s['edition'], []).append(s)
+    stores = ''
+    for edition, items in groups.items():
+        stores += '<h3>%s</h3>' % e(edition)
+        for s in items:
+            stores += '<a href="%s" target="_blank" rel="noopener">%s</a>' % (e(s['url']), e(s['name']))
+
+    yt_fasih = next(x['url'] for x in site['playlists'] if x['kind'] == 'fasih')
+    fasih_sec = (
+      '<section id="fasih" class="sec fasih"><div class="wrap">'
+      '<h2>فصيح</h2>'
+      '<div class="cols">'
+      '<div class="read-col">'
+      '<div class="track" id="track" tabindex="0" role="group" aria-label="مقتطفات الديوان">%s</div>'
+      '<div class="pager">'
+      '<button type="button" id="prev" aria-label="المقتطف السابق">&#8250;</button>'
+      '<button type="button" id="next" aria-label="المقتطف التالي">&#8249;</button>'
+      '<span class="count" id="count" aria-live="polite">1 من %d</span>'
+      '</div></div>'
+      '<aside class="buybox" id="buy">'
+      '<img class="coverimg" src="diwan-cover.jpg" '
+      'srcset="diwan-cover-300.jpg 300w, diwan-cover.jpg 492w" sizes="320px" '
+      'width="492" height="700" loading="lazy" alt="غلاف ديوان %s">'
+      '<a class="btn btn-oud" href="%s" target="_blank" rel="noopener">اقتنِ الديوان</a>'
+      '<div class="stores">%s</div>'
+      '<a class="ytlink" href="%s" target="_blank" rel="noopener">شاهد المقاطع على يوتيوب</a>'
+      '</aside></div></div></section>'
+    ) % (slides, len(fasih), e(diwan['title']), e(diwan['stores'][0]['url']), stores, e(yt_fasih))
+
+    rows = ''
+    for i, p in enumerate(nabati):
+        blob = norm(' '.join(h for b in p['bayts'] for h in b))
+        rows += ('<li class="row%s" data-n="%d" data-c="%d" data-t="%s"%s><details>'
+                 '<summary><span class="num">%d</span>'
+                 '<span class="matla">%s</span>'
+                 '<span class="cnt">%s</span></summary>'
+                 '<div class="body">%s</div></details></li>') % (
+            '' if i < 12 else ' more', p['number'], len(p['bayts']), e(blob),
+            (' style="--fs:%s"' % scale_for(p, 30)) if scale_for(p, 30) < 1 else '',
+            p['number'], e(p['bayts'][0][0]), e(bayt_count_label(len(p['bayts']))), poem_html(p, fits=36))
+
+    counts = sorted({len(p['bayts']) for p in nabati})
+    filters = '<button type="button" data-f="all" aria-pressed="true">الكل</button>' + ''.join(
+        '<button type="button" data-f="%d" aria-pressed="false">%s</button>' % (c, e(bayt_count_label(c)))
+        for c in counts)
+
+    yt_nab = next(x['url'] for x in site['playlists'] if x['kind'] == 'nabati')
+    nabati_sec = (
+      '<section id="nabati" class="sec nabati"><div class="wrap">'
+      '<h2>نبطيّ</h2>'
+      '<div class="search">'
+      '<label class="sr" for="q">ابحث في نصّ القصائد</label>'
+      '<input id="q" type="search" placeholder="ابحث في نصّ القصائد" autocomplete="off">'
+      '</div>'
+      '<div class="filters" role="group" aria-label="تصفية بعدد الأبيات">%s</div>'
+      '<div class="cols">'
+      '<div><ul class="idx" id="idx">%s</ul>'
+      '<p class="empty" id="empty" hidden>لا توجد قصيدة بهذه الكلمة. جرّب كلمة أخرى.</p>'
+      '<button class="btn btn-oud more-btn" type="button" id="showall">اعرض القصائد كلها (%d)</button>'
+      '<div><a class="ytlink" href="%s" target="_blank" rel="noopener">شاهد المقاطع على يوتيوب</a></div>'
+      '</div>'
+      '<aside class="pane" id="pane" hidden></aside>'
+      '</div></div></section>'
+    ) % (filters, rows, len(nabati), e(yt_nab))
+
+    songs = ''
+    for s in site['songs']:
+        songs += ('<li><a class="songrow" href="https://www.youtube.com/watch?v=%s" '
+                  'target="_blank" rel="noopener" data-yt="%s">'
+                  '<span class="play">%s</span><span class="stitle">%s</span></a>'
+                  '<div class="player"></div></li>') % (
+            e(s['youtube']), e(s['youtube']), ICON_PLAY, e(s['title']))
+    ghinai_sec = ('<section id="ghinai" class="sec ghinai"><div class="wrap">'
+                  '<h2>غنائيّ</h2><ul class="songs">%s</ul></div></section>') % songs
+
+    accounts = ''.join('<li><a href="%s" target="_blank" rel="noopener">%s</a></li>'
+                       % (e(a['url']), e(a['name'])) for a in site['accounts'])
+    poet_sec = (
+      '<section id="poet" class="sec poet"><div class="wrap">'
+      '<h2>الشاعر</h2>'
+      '<div class="cols">'
+      '<img class="photo" src="me.webp" width="640" height="640" loading="lazy" alt="%s">'
+      '<div><p class="name">%s</p><p class="bio">%s</p>'
+      '<ul class="accounts">%s</ul>'
+      '<a class="btn btn-oud" style="margin-top:18px" href="%s" target="_blank" rel="noopener">%s%s</a>'
+      '</div></div></div></section>'
+    ) % (e(site['poet']['name']), e(site['poet']['name']), e(site['poet']['bio']), accounts,
+         e(site['whatsapp']['url']), ICON_WA, e(site['whatsapp']['label']))
+
+    head = (
+      '<!doctype html>\n<html lang="ar" dir="rtl" class="no-js">\n<head>\n'
+      '<meta charset="utf-8">\n'
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+      '<title>%s</title>\n'
+      '<meta name="description" content="%s">\n'
+      '<link rel="canonical" href="%s">\n'
+      '<link rel="preload" href="fonts/amiri-400-arabic.woff2" as="font" type="font/woff2" crossorigin>\n'
+      '<style>%s%s</style>\n'
+      '<script>document.documentElement.className="js"</script>\n'
+      '</head>\n<body>\n'
+    ) % (e(site['site']['title']), e(site['site']['description']), e(site['site']['url']), FONTS, CSS)
+
+    topbar = ('<header class="topbar"><div class="wrap">'
+              '<a class="brand" href="#cover">%s</a>'
+              '<nav class="nav" aria-label="أقسام الموقع">'
+              '<a href="#fasih">فصيح</a><a href="#nabati">نبطيّ</a>'
+              '<a href="#ghinai">غنائيّ</a><a href="#poet">الشاعر</a>'
+              '</nav></div></header>') % e(site['poet']['name'])
+
+    # dir="ltr" وإلا وضعت قواعد الاتجاه علامة @ في آخر المعرّف
+    foot = ('<footer class="foot"><div class="wrap">'
+            '<a href="%s" target="_blank" rel="noopener" dir="ltr">%s</a>'
+            '</div></footer>') % (e(site['accounts'][0]['url']), e(site['poet']['handle']))
+
+    js = 'var POET=' + json.dumps(site['poet']['name'], ensure_ascii=False) + ';' + JS
+    doc = (head + topbar + '<main>' + cover + fasih_sec + nabati_sec + ghinai_sec + poet_sec
+           + '</main>' + foot + '<script>' + js + '</script>\n</body>\n</html>\n')
+    io.open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(doc)
+    return doc
+
+
+if __name__ == '__main__':
+    out = build()
+    # فحص ذاتي: ما يجب أن يكون في الصفحة
+    # التطويل يُفحص في نصّ الشِّعر وحده: تعبير البحث في JS يحوي ـ عمدًا
+    verse = ' '.join(re.findall(r'<span class="(?:sadr|ajz)">(.*?)</span>', out))
+    checks = [
+        (out.count('<h1') == 1, 'h1 واحد فقط'),
+        (out.count('<h2') == 4, 'h2 لكل قسم من الأربعة'),
+        (out.count('class="bayt"') == sum(len(p['bayts']) for p in poems) + 1,
+         'كل بيت مرسوم مرة، وبيت الغلاف مكرّر'),
+        (out.count('<li class="row') == len(nabati), 'كل قصائد النبطي في HTML'),
+        (out.count(' more"') == len(nabati) - 12, '12 ظاهرة والباقي مخفيّ فقط'),
+        ('ـ' not in verse, 'لا تطويل في الأبيات'),
+        (verse.count('&amp;') == 0 and '<' not in verse, 'لا وسم مكسور داخل بيت'),
+        ('youtube-nocookie' in out, 'المشغّل عبر youtube-nocookie'),
+        ('youtube.com/embed' not in out, 'لا تضمين من يوتيوب قبل الضغط'),
+        ('fonts.googleapis' not in out and 'gstatic' not in out, 'لا رابط خطوط خارجي'),
+    ]
+    bad = [why for ok, why in checks if not ok]
+    print('index.html: %.0f KB · %d قصيدة · %d بيتًا'
+          % (len(out.encode('utf-8')) / 1024, len(poems), sum(len(p['bayts']) for p in poems)))
+    print('الفحص الذاتي:', '✅ نظيف' if not bad else '❌ ' + ' | '.join(bad))
