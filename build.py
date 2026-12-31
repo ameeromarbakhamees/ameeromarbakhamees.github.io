@@ -405,6 +405,7 @@ ICON_WA = ('<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" 
 
 JS = r"""
 (function(){
+  var INDEX_URL=location.pathname+location.search;
   var $=function(s,r){return (r||document).querySelector(s)};
   var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 
@@ -520,13 +521,20 @@ JS = r"""
   }
   addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(kashidaAll,220) });
   document.addEventListener('toggle',function(ev){
-    if(ev.target.tagName!=='DETAILS'||!ev.target.open) return;
+    if(ev.target.tagName!=='DETAILS') return;
+    var row=ev.target.closest('.row');
+    if(!ev.target.open){
+      /* أُغلق بالضغط: أعد الرابط إلى الفهرس وإلا بقي يشير إلى مقطع لا يظهر */
+      if(row && row.dataset.u && history.replaceState &&
+         location.pathname.indexOf(row.dataset.u) > -1)
+        history.replaceState(null,'',INDEX_URL);
+      return;
+    }
     kashida($('.poem',ev.target));
     /* الجوال يفتح المقطع في مكانه: ندفع حالة ليعيده زر الرجوع
        بدل أن يُخرج الزائر من الموقع */
-    var li=ev.target.closest('.row');
-    if(li && li.dataset.u && !matchMedia('(min-width:901px)').matches && history.pushState)
-      history.pushState({n:li.dataset.n},'',li.dataset.u);
+    if(row && row.dataset.u && !matchMedia('(min-width:901px)').matches && history.pushState)
+      history.pushState({n:row.dataset.n},'',row.dataset.u);
   },true);
 
   /* فصيح: مقتطف واحد في كل مرة */
