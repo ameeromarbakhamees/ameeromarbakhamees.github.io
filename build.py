@@ -83,12 +83,13 @@ def stretch(h, target, cap=3):
     return out
 
 def justified(p):
-    """أشطر القصيدة كلها بطول واحد."""
-    target = max(visual_len(h) for b in p['bayts'] for h in b)
-    return [[stretch(h, target) for h in b] for b in p['bayts']]
+    """الصدور بطول واحد، والأعجاز بطول واحد — كل شطر بطول الذي فوقه."""
+    t_sadr = max(visual_len(b[0]) for b in p['bayts'])
+    t_ajz  = max(visual_len(b[1]) for b in p['bayts'])
+    return [[stretch(b[0], t_sadr), stretch(b[1], t_ajz)] for b in p['bayts']]
 
-# شطرا الغلاف متساويان كغيرهما
-COVER_BAYT = [stretch(h, max(visual_len(x) for x in COVER_BAYT_RAW)) for h in COVER_BAYT_RAW]
+# بيت الغلاف وحده: لا شطر فوقه يُحاذى إليه، فلا كشيدة
+COVER_BAYT = COVER_BAYT_RAW
 
 def longest(p):
     return max(visual_len(h) for b in p['bayts'] for h in b)
@@ -288,7 +289,9 @@ a{color:var(--oud-deep)}
 .play{flex:none;width:48px;height:48px;border-radius:50%;background:var(--gold);color:var(--song);
       display:grid;place-items:center}
 .play svg{width:19px;height:19px;fill:currentColor;margin-inline-start:3px}
+.snames{display:flex;flex-direction:column;gap:2px}
 .songrow .stitle{font-family:var(--disp);font-weight:700;font-size:clamp(21px,2.2vw,28px)}
+.songrow .singer{font-size:15px;font-weight:500;color:var(--gold)}
 .player:empty{display:none}
 .player{padding:0 0 18px}
 .player .frame{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#000}
@@ -530,7 +533,7 @@ def build():
         for s in items:
             stores += '<a href="%s" target="_blank" rel="noopener">%s</a>' % (e(s['url']), e(s['name']))
 
-    yt_fasih = next(x['url'] for x in site['playlists'] if x['kind'] == 'fasih')
+    pl_fasih = next(x for x in site['playlists'] if x['kind'] == 'fasih')
     fasih_sec = (
       '<section id="fasih" class="sec fasih"><div class="wrap">'
       '<h2>فصيح</h2>'
@@ -549,9 +552,9 @@ def build():
       'width="492" height="700" loading="lazy" alt="غلاف ديوان %s">'
       '<a class="btn btn-oud" href="%s" target="_blank" rel="noopener">اقتنِ الديوان</a>'
       '<div class="stores">%s</div>'
-      '<a class="ytlink" href="%s" target="_blank" rel="noopener">شاهد المقاطع على يوتيوب</a>'
+      '<a class="ytlink" href="%s" target="_blank" rel="noopener">%s</a>'
       '</aside></div></div></section>'
-    ) % (slides, len(fasih), e(diwan['title']), e(diwan['stores'][0]['url']), stores, e(yt_fasih))
+    ) % (slides, len(fasih), e(diwan['title']), e(diwan['stores'][0]['url']), stores, e(pl_fasih['url']), e(pl_fasih['label']))
 
     rows = ''
     for i, p in enumerate(nabati):
@@ -570,7 +573,7 @@ def build():
         '<button type="button" data-f="%d" aria-pressed="false">%s</button>' % (c, e(bayt_count_label(c)))
         for c in counts)
 
-    yt_nab = next(x['url'] for x in site['playlists'] if x['kind'] == 'nabati')
+    pl_nab = next(x for x in site['playlists'] if x['kind'] == 'nabati')
     nabati_sec = (
       '<section id="nabati" class="sec nabati"><div class="wrap">'
       '<h2>نبطيّ</h2>'
@@ -583,19 +586,21 @@ def build():
       '<div><ul class="idx" id="idx">%s</ul>'
       '<p class="empty" id="empty" hidden>لا توجد قصيدة بهذه الكلمة. جرّب كلمة أخرى.</p>'
       '<button class="btn btn-oud more-btn" type="button" id="showall">اعرض القصائد كلها (%d)</button>'
-      '<div><a class="ytlink" href="%s" target="_blank" rel="noopener">شاهد المقاطع على يوتيوب</a></div>'
+      '<div><a class="ytlink" href="%s" target="_blank" rel="noopener">%s</a></div>'
       '</div>'
       '<aside class="pane" id="pane" hidden></aside>'
       '</div></div></section>'
-    ) % (filters, rows, len(nabati), e(yt_nab))
+    ) % (filters, rows, len(nabati), e(pl_nab['url']), e(pl_nab['label']))
 
     songs = ''
     for s in site['songs']:
         songs += ('<li><a class="songrow" href="https://www.youtube.com/watch?v=%s" '
                   'target="_blank" rel="noopener" data-yt="%s">'
-                  '<span class="play">%s</span><span class="stitle">%s</span></a>'
+                  '<span class="play">%s</span>'
+                  '<span class="snames"><span class="stitle">%s</span>'
+                  '<span class="singer">%s</span></span></a>'
                   '<div class="player"></div></li>') % (
-            e(s['youtube']), e(s['youtube']), ICON_PLAY, e(s['title']))
+            e(s['youtube']), e(s['youtube']), ICON_PLAY, e(s['title']), e(s['singer']))
     ghinai_sec = ('<section id="ghinai" class="sec ghinai"><div class="wrap">'
                   '<h2>غنائيّ</h2><ul class="songs">%s</ul></div></section>') % songs
 
@@ -659,8 +664,8 @@ if __name__ == '__main__':
         (out.count(' more"') == len(nabati) - 12, '12 ظاهرة والباقي مخفيّ فقط'),
         ('ـ' not in json.dumps(poems, ensure_ascii=False), 'البيانات بلا تطويل'),
         ('ـ' in verse, 'الكشيدة مرسومة في الصفحة'),
-        (all(len(set(len(re.sub('[ً-ْٰ]', '', h)) for b in justified(p) for h in b)) == 1
-             for p in poems), 'أشطر كل قصيدة متساوية الطول'),
+        (all(len(set(len(re.sub('[ً-ْٰ]', '', b[i])) for b in justified(p))) == 1
+             for p in poems for i in (0, 1)), 'الصدور بطول واحد والأعجاز بطول واحد'),
         (verse.count('&amp;') == 0 and '<' not in verse, 'لا وسم مكسور داخل بيت'),
         ('youtube-nocookie' in out, 'المشغّل عبر youtube-nocookie'),
         ('youtube.com/embed' not in out, 'لا تضمين من يوتيوب قبل الضغط'),

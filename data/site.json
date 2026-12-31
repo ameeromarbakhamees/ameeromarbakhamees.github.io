@@ -47,19 +47,23 @@
   "songs": [
     {
       "title": "كيف الحال",
-      "youtube": "waX4lwUBofg"
+      "youtube": "waX4lwUBofg",
+      "singer": "فيصل التونسي"
     },
     {
       "title": "نحيا بالخير",
-      "youtube": "uBndlUrMogs"
+      "youtube": "uBndlUrMogs",
+      "singer": "فيصل التونسي"
     },
     {
       "title": "أحسّ",
-      "youtube": "_wFNsR_iS7w"
+      "youtube": "_wFNsR_iS7w",
+      "singer": "محمد مؤمن"
     },
     {
       "title": "كيف حالك",
-      "youtube": "2GNtyminqXs"
+      "youtube": "2GNtyminqXs",
+      "singer": "فيصل التونسي"
     }
   ],
   "accounts": [
@@ -95,11 +99,13 @@
   "playlists": [
     {
       "kind": "fasih",
+      "label": "شاهد المقاطع على يوتيوب",
       "url": "https://www.youtube.com/playlist?list=PLG1rp3Au9a5c"
     },
     {
       "kind": "nabati",
-      "url": "https://www.youtube.com/playlist?list=PLWTNG9Gf1wjc"
+      "label": "شاهد المقاطع على تيك توك",
+      "url": "https://www.tiktok.com/@ameeromar_1997"
     }
   ]
 }
