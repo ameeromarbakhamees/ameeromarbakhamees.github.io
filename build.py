@@ -362,6 +362,27 @@ ICONS = {
     'فيسبوك': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>',
 }
 
+import subprocess
+
+def make_cards():
+    """يحوّل بطاقات الشعر إلى JPG لتسهل مشاركتها في التطبيقات."""
+    os.makedirs(os.path.join(ROOT, 'cards'), exist_ok=True)
+    made = 0
+    for p in poems:
+        src = os.path.join(ROOT, ('img%d.webp' % p['number']) if p['kind'] == 'fasih' else p['image'])
+        dst = os.path.join(ROOT, 'cards', '%s.jpg' % p['id'])
+        if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+            continue
+        r = subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', '80',
+                            src, '--out', dst], capture_output=True)
+        if r.returncode != 0:
+            raise SystemExit('تعذّر تحويل ' + src)
+        made += 1
+    return made
+
+def url_of(p):
+    return '%s/%d/' % ('f' if p['kind'] == 'fasih' else 'n', p['number'])
+
 ICONS_BY_NAME = ICONS
 
 ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>'
@@ -594,8 +615,15 @@ JS = r"""
       pane.innerHTML='<p class="meta">مقطع شعري '+li.dataset.n+' · '+$('.cnt',li).textContent+'</p>'
                      +$('.body',li).innerHTML;
       pane.hidden=false;
+      /* الرابط يتبع المقطع المعروض، وزر الرجوع يعيد الفهرس بدل مغادرة الموقع */
+      if(history.pushState) history.pushState({n:li.dataset.n},'',li.dataset.u);
     });
     wide.addEventListener('change',function(){if(!wide.matches){pane.hidden=true}});
+    addEventListener('popstate',function(){
+      pane.hidden=true;
+      rows.forEach(function(r){r.classList.remove('sel')});
+      $$('details',idx).forEach(function(d){d.open=false});
+    });
     apply();
   }
 
@@ -628,6 +656,111 @@ JS = r"""
 """
 
 
+# ───────────────── صفحة المقطع الواحد ─────────────────
+PAGE_CSS = """
+.pwrap{max-width:760px;margin:0 auto;padding-inline:max(18px,env(safe-area-inset-right,0px))
+       max(18px,env(safe-area-inset-left,0px))}
+.pmain{min-height:62vh;display:grid;align-content:center;padding-block:clamp(34px,7vw,74px)}
+.pmain .poem{margin:0 auto}
+.pnav{display:flex;align-items:center;justify-content:space-between;gap:14px;
+      padding-block:clamp(26px,4vw,40px)}
+.pnav a{display:inline-flex;align-items:center;min-height:44px;padding:11px 16px 5px;
+        border:1px solid rgba(58,44,40,.22);border-radius:6px;text-decoration:none;
+        color:var(--ink);font-weight:500;font-size:15.5px}
+.pnav a:hover{border-color:var(--oud);color:var(--oud)}
+.pnav .gap{flex:1}
+.buybar{background:var(--night);color:var(--cream)}
+.buybar .pwrap{display:flex;align-items:center;gap:18px;padding-block:22px 26px}
+.buybar img{width:72px;flex:none;border-radius:2px;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+.buybar .t{flex:1;font-family:var(--disp);font-weight:700;font-size:clamp(18px,2vw,23px);line-height:1.5}
+@media(max-width:520px){.buybar .pwrap{flex-wrap:wrap}.buybar .btn{width:100%}}
+"""
+
+def poem_page(p, prev_p, next_p):
+    first = justified(p)[0]
+    raw   = p['bayts'][0]
+    title = '%s — %s' % (raw[0], site['poet']['name'])
+    desc  = '%s %s' % (raw[0], raw[1])
+    url   = site['site']['url'] + url_of(p)
+    kind  = 'fasih' if p['kind'] == 'fasih' else 'nabati'
+
+    nav = '<div class="pnav">'
+    nav += ('<a href="../../%s">المقطع السابق</a>' % url_of(prev_p)) if prev_p else '<span></span>'
+    nav += '<span class="gap"></span>'
+    nav += ('<a href="../../%s">المقطع التالي</a>' % url_of(next_p)) if next_p else '<span></span>'
+    nav += '</div>'
+
+    buybar = ''
+    if p['kind'] == 'fasih':
+        buybar = (
+          '<div class="buybar"><div class="pwrap">'
+          '<img src="../../diwan-cover-300.jpg" width="300" height="426" loading="lazy" alt="غلاف ديوان %s">'
+          '<span class="t">%s</span>'
+          '<a class="btn btn-fill" href="%s" target="_blank" rel="noopener">اقتنِه</a>'
+          '</div></div>') % (e(diwan['title']), e(diwan['title']), e(diwan['stores'][0]['url']))
+
+    return (
+      '<!doctype html>\n<html lang="ar" dir="rtl" class="no-js">\n<head>\n'
+      '<meta charset="utf-8">\n'
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+      '<title>%s</title>\n<meta name="description" content="%s">\n'
+      '<link rel="canonical" href="%s">\n'
+      '<link rel="preload" href="../../fonts/amiri-400-arabic.woff2" as="font" type="font/woff2" crossorigin>\n'
+      '<style>%s%s%s</style>\n'
+      '<script>document.documentElement.className="js"</script>\n'
+      '</head>\n<body class="%s">\n'
+      '<header class="topbar"><div class="pwrap" style="display:flex;align-items:center;'
+      'justify-content:space-between;gap:16px;padding-block:12px;min-height:60px">'
+      '<a class="brand" href="../../">%s</a>'
+      '<nav class="nav"><a href="../../#%s">كل المقاطع الشعرية</a></nav>'
+      '</div></header>\n'
+      '<main class="pmain %s"><div class="pwrap">%s'
+      '<div class="tools" style="justify-content:center;margin-top:clamp(20px,3vw,30px)">'
+      '<button class="tool" type="button" id="cp">نسخ الأبيات</button>'
+      '<button class="tool" type="button" id="sh">مشاركة</button>'
+      '<a class="tool" href="../../cards/%s.jpg" download>حفظ البطاقة</a>'
+      '</div>%s</div></main>\n%s'
+      '<footer class="foot"><div class="pwrap" style="padding-block:28px 34px;text-align:center">'
+      '<a href="%s" target="_blank" rel="noopener" dir="ltr">%s</a></div></footer>\n'
+      '<script>%s</script>\n</body>\n</html>\n'
+    ) % (e(title), e(desc), e(url), FONTS, CSS, PAGE_CSS,
+         kind, e(site['poet']['name']), kind, kind,
+         '<div class="poem">%s</div>' % ''.join(
+             '<div class="bayt"><span class="sadr">%s</span><span class="ajz">%s</span></div>'
+             % (e(a), e(b)) for a, b in justified(p)),
+         p['id'], nav, buybar,
+         e(site['accounts'][0]['url']), e(site['poet']['handle']), PAGE_JS)
+
+
+PAGE_JS = r"""
+(function(){
+  var $=function(s,r){return (r||document).querySelector(s)};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+  KASHIDA_HERE
+  var poem=$('.poem');
+  function run(){ if(poem){ poem.dataset.k=''; kashida(poem); } }
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){setTimeout(run,60)});
+  setTimeout(run,400); addEventListener('load',function(){setTimeout(run,80)});
+  var rt2; addEventListener('resize',function(){clearTimeout(rt2);rt2=setTimeout(run,220)});
+
+  var text=function(){
+    return $$('.bayt',poem).map(function(b){
+      return b.children[0].textContent+'\n'+b.children[1].textContent }).join('\n\n');
+  };
+  var flash=function(b,m){var o=b.textContent;b.textContent=m;setTimeout(function(){b.textContent=o},2000)};
+  $('#cp').addEventListener('click',function(){
+    var b=this, payload=text()+'\n\n'+POET+'\n'+location.href;
+    (navigator.clipboard?navigator.clipboard.writeText(payload):Promise.reject())
+      .then(function(){flash(b,'نُسخت')},function(){flash(b,'تعذّر النسخ')});
+  });
+  $('#sh').addEventListener('click',function(){
+    var b=this;
+    if(navigator.share){navigator.share({title:document.title,text:text(),url:location.href}).catch(function(){})}
+    else if(navigator.clipboard){navigator.clipboard.writeText(location.href).then(function(){flash(b,'نُسخ الرابط')})}
+  });
+})();
+"""
+
 def build():
     cover = (
       '<section id="cover" class="cover"><div class="wrap">'
@@ -654,8 +787,8 @@ def build():
                    '<div class="tools">'
                    '<button class="tool" type="button" data-copy="%d">نسخ الأبيات</button>'
                    '<button class="tool" type="button" data-share="%d">مشاركة</button>'
-                   '<a class="tool" href="img%d.webp" download>حفظ البطاقة</a>'
-                   '</div></article>') % (i + 1, len(fasih), poem_html(p, fits=34), i, i, p['number'])
+                   '<a class="tool" href="cards/%s.jpg" download>حفظ البطاقة</a>'
+                   '</div></article>') % (i + 1, len(fasih), poem_html(p, fits=34), i, i, p['id'])
 
     groups = {}
     for s in diwan['stores']:
@@ -692,12 +825,12 @@ def build():
     rows = ''
     for i, p in enumerate(nabati):
         blob = norm(' '.join(h for b in p['bayts'] for h in b))
-        rows += ('<li class="row%s" data-n="%d" data-c="%d" data-t="%s"><details>'
+        rows += ('<li class="row%s" data-n="%d" data-c="%d" data-u="%s" data-t="%s"><details>'
                  '<summary><span class="num">%d</span>'
                  '<span class="matla">%s</span>'
                  '<span class="cnt">%s</span></summary>'
                  '<div class="body">%s</div></details></li>') % (
-            '' if i < 12 else ' more', p['number'], len(p['bayts']), e(blob),
+            '' if i < 12 else ' more', p['number'], len(p['bayts']), e(url_of(p)), e(blob),
             p['number'], e(p['bayts'][0][0]), e(bayt_count_label(len(p['bayts']))), poem_html(p, fits=36))
 
     counts = sorted({len(p['bayts']) for p in nabati})
@@ -780,11 +913,29 @@ def build():
     doc = (head + topbar + '<main>' + cover + poet_sec + fasih_sec + nabati_sec + ghinai_sec
            + '</main>' + foot + '<script>' + js + '</script>\n</body>\n</html>\n')
     io.open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(doc)
-    return doc
+
+    # ── صفحة مستقلة لكل مقطع: /f/8/ و /n/20/ ──
+    kash = JS[JS.index('var TAT='):JS.index('  var rt;')]
+    page_js = ('var POET=' + json.dumps(site['poet']['name'], ensure_ascii=False) + ';'
+               + PAGE_JS.replace('KASHIDA_HERE', kash))
+    order = {'fasih': fasih, 'nabati': nabati}
+    n_pages = 0
+    for kind, group in order.items():
+        for i, p in enumerate(group):
+            prev_p = group[i - 1] if i else None
+            next_p = group[i + 1] if i + 1 < len(group) else None
+            html_doc = poem_page(p, prev_p, next_p).replace('<script>' + PAGE_JS + '</script>',
+                                                            '<script>' + page_js + '</script>')
+            d = os.path.join(ROOT, 'f' if kind == 'fasih' else 'n', str(p['number']))
+            os.makedirs(d, exist_ok=True)
+            io.open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(html_doc)
+            n_pages += 1
+    return doc, n_pages
 
 
 if __name__ == '__main__':
-    out = build()
+    cards = make_cards()
+    out, n_pages = build()
     # فحص ذاتي: ما يجب أن يكون في الصفحة
     # التطويل يُفحص في نصّ الشِّعر وحده: تعبير البحث في JS يحوي ـ عمدًا
     verse = ' '.join(re.findall(r'<span class="(?:sadr|ajz)">(.*?)</span>', out))
@@ -805,6 +956,7 @@ if __name__ == '__main__':
         ('fonts.googleapis' not in out and 'gstatic' not in out, 'لا رابط خطوط خارجي'),
     ]
     bad = [why for ok, why in checks if not ok]
-    print('index.html: %.0f KB · %d قصيدة · %d بيتًا'
+    print('index.html: %.0f KB · %d مقطعًا · %d بيتًا'
           % (len(out.encode('utf-8')) / 1024, len(poems), sum(len(p['bayts']) for p in poems)))
+    print('صفحات مستقلة: %d · بطاقات JPG جديدة: %d' % (n_pages, cards))
     print('الفحص الذاتي:', '✅ نظيف' if not bad else '❌ ' + ' | '.join(bad))
