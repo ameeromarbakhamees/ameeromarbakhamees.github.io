@@ -262,11 +262,12 @@ a{color:var(--oud-deep)}
              list-style:none;min-height:44px}
 .idx summary::-webkit-details-marker{display:none}
 .idx .num{font-size:15px;font-weight:700;color:var(--nab);min-width:28px;font-variant-numeric:tabular-nums}
-.idx .matla{flex:1;font-family:var(--disp);font-size:max(15px,calc(clamp(19px,1.6vw,23px) * var(--fs,1)));line-height:1.6;color:var(--ink)}
+.idx .matla{flex:1;font-family:var(--disp);font-weight:400;
+            font-size:clamp(17px,1.45vw,21px);line-height:1.6;color:var(--ink)}
 .idx .cnt{font-size:15px;color:var(--nab);white-space:nowrap}
 .idx summary:hover .matla{color:var(--nab-deep)}
-.idx details[open] .matla{color:var(--nab-deep);font-weight:700}
-.idx li.sel .matla{color:var(--nab-deep);font-weight:700}
+.idx details[open] .matla{color:var(--nab-deep)}
+.idx li.sel .matla{color:var(--nab-deep)}
 .idx .body{padding:4px 2px 22px}
 .idx .body .ajz{color:var(--nab-deep)}
 .more-btn{margin-top:20px}
@@ -590,7 +591,7 @@ JS = r"""
       $$('details',idx).forEach(function(d){d.open=false});
       rows.forEach(function(r){r.classList.remove('sel')});
       li.classList.add('sel');
-      pane.innerHTML='<p class="meta">قصيدة '+li.dataset.n+' · '+$('.cnt',li).textContent+'</p>'
+      pane.innerHTML='<p class="meta">مقطع شعري '+li.dataset.n+' · '+$('.cnt',li).textContent+'</p>'
                      +$('.body',li).innerHTML;
       pane.hidden=false;
     });
@@ -691,13 +692,12 @@ def build():
     rows = ''
     for i, p in enumerate(nabati):
         blob = norm(' '.join(h for b in p['bayts'] for h in b))
-        rows += ('<li class="row%s" data-n="%d" data-c="%d" data-t="%s"%s><details>'
+        rows += ('<li class="row%s" data-n="%d" data-c="%d" data-t="%s"><details>'
                  '<summary><span class="num">%d</span>'
                  '<span class="matla">%s</span>'
                  '<span class="cnt">%s</span></summary>'
                  '<div class="body">%s</div></details></li>') % (
             '' if i < 12 else ' more', p['number'], len(p['bayts']), e(blob),
-            (' style="--fs:%s"' % scale_for(p, 30)) if scale_for(p, 30) < 1 else '',
             p['number'], e(p['bayts'][0][0]), e(bayt_count_label(len(p['bayts']))), poem_html(p, fits=36))
 
     counts = sorted({len(p['bayts']) for p in nabati})
