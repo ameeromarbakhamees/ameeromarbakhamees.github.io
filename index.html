@@ -352,16 +352,31 @@ a{color:var(--oud-deep)}
     }
     setTimeout(fn,500);
   }
-  settle(kashidaAll);
-  addEventListener('load',function(){ setTimeout(kashidaAll,120) });
-  /* التخطيط قد يستقرّ متأخّرًا (خطوط، صور، لسان مخفيّ): راقب الحجم وأعد الحساب */
-  if(window.ResizeObserver){
-    var fs=$('#fasih'), last=0, ro=new ResizeObserver(function(){
-      var w=fs.getBoundingClientRect().width;
-      if(Math.abs(w-last)<4) return;
-      last=w; clearTimeout(rt); rt=setTimeout(kashidaAll,150);
-    });
-    if(fs) ro.observe(fs);
+  /* الفصيح تحت الطيّة: تأجيل حسابه حتى يقترب يوفّر على المعالج
+     مئات القياسات أثناء التحميل، ولا يراه الزائر قبل ذلك. */
+  var started=false, fs=$('#fasih');
+  function begin(){
+    if(started) return; started=true;
+    settle(kashidaAll);
+    if(window.ResizeObserver){
+      var last=0, ro=new ResizeObserver(function(){
+        var w=fs.getBoundingClientRect().width;
+        if(Math.abs(w-last)<4) return;
+        last=w; clearTimeout(rt); rt=setTimeout(kashidaAll,150);
+      });
+      ro.observe(fs);
+    }
+  }
+  if(fs && 'IntersectionObserver' in window){
+    var io2=new IntersectionObserver(function(es){
+      if(es[0].isIntersecting){ io2.disconnect(); begin() }
+    },{rootMargin:'400px'});
+    io2.observe(fs);
+    setTimeout(begin, 2500);          /* احتياط إن لم يمرّر الزائر أو تعطّل المراقب */
+    ['pointerdown','keydown','wheel'].forEach(function(ev){
+      addEventListener(ev, begin, {once:true, passive:true}) });
+  }else{
+    addEventListener('load', begin);
   }
   addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(kashidaAll,220) });
   document.addEventListener('toggle',function(ev){
