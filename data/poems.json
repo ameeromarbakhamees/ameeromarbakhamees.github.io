@@ -109,8 +109,7 @@
     "book": "diwan-1",
     "theme": null,
     "video": null,
-    "check": true,
-    "check_note": "«اللَّمَى» في البيت الثالث: الحركة غير واضحة في البطاقة"
+    "check": false
   },
   {
     "id": "f-5",
@@ -194,8 +193,7 @@
     "book": "diwan-1",
     "theme": null,
     "video": null,
-    "check": true,
-    "check_note": "«وَتُغْلِقُ» في البيت الثالث: الحركة غير واضحة"
+    "check": false
   },
   {
     "id": "f-8",
@@ -251,8 +249,7 @@
     "book": "diwan-1",
     "theme": null,
     "video": null,
-    "check": true,
-    "check_note": "«فُؤَادًا» في البيت الرابع: التنوين غير واضح"
+    "check": false
   },
   {
     "id": "f-10",
@@ -404,8 +401,7 @@
     "book": null,
     "theme": null,
     "video": null,
-    "check": true,
-    "check_note": "«بباس» في البيت الثالث: الكلمة غير واضحة"
+    "check": false
   },
   {
     "id": "n-7",
@@ -617,8 +613,7 @@
     "book": null,
     "theme": null,
     "video": null,
-    "check": true,
-    "check_note": "«التَّخرُّج» في البيت الأول: الحركة غير واضحة"
+    "check": false
   },
   {
     "id": "n-16",
@@ -646,8 +641,7 @@
     "book": null,
     "theme": null,
     "video": null,
-    "check": true,
-    "check_note": "«يسبّ» في البيت الثاني: غير واضحة. و«الَّا» في الرابع أكّدها أمير"
+    "check": false
   },
   {
     "id": "n-17",
@@ -1083,8 +1077,7 @@
     "book": null,
     "theme": null,
     "video": null,
-    "check": true,
-    "check_note": "سقطت «مَ» في البيت الثاني عند النقل الأول وأُعيدت؛ راجع الشطر كاملًا"
+    "check": false
   },
   {
     "id": "n-36",
