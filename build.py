@@ -403,42 +403,59 @@ JS = r"""
     return out;
   }
   function fit(el,target){
-    var raw=el.dataset.raw, sl=slotsOf(raw);
+    /* عرض الكشيدة ليس ثابتًا ولا مطّردًا مع عددها: الموضع يغيّر الوصل.
+       فلا نتوقّف عند أول تراجع، بل نصعد ما دمنا دون الهدف ثم ننزل. */
+    var raw=el.dataset.raw, sl=slotsOf(raw), cap=8;
     if(!sl.length) return;
-    var w0=el.getBoundingClientRect().width;
+    var maxN=sl.length*cap, guard=0;
+    var set=function(n){
+      el.textContent = n>0 ? withTat(raw,sl,spread(sl.length,n,cap)) : raw;
+      return el.getBoundingClientRect().width;
+    };
+    var w0=set(0);
     if(target-w0<0.5) return;
-    el.textContent=withTat(raw,sl,spread(sl.length,1,6));
-    var unit=el.getBoundingClientRect().width-w0;
-    if(unit<=0.1){el.textContent=raw;return}
-    var n=Math.max(1,Math.round((target-w0)/unit)),it,w;
-    for(it=0;it<5;it++){
-      el.textContent=withTat(raw,sl,spread(sl.length,n,6));
-      w=el.getBoundingClientRect().width;
-      if(Math.abs(w-target)<1.5) return;
-      n+= w<target ? Math.max(1,Math.round((target-w)/unit)) : -Math.max(1,Math.round((w-target)/unit));
-      if(n<=0){el.textContent=raw;return}
+    var unit=set(1)-w0;
+    var n = unit>0.1 ? Math.min(maxN,Math.max(1,Math.round((target-w0)/unit))) : 1;
+    var w = set(n);
+    while(w < target-0.5 && n < maxN && guard++ < 150){ n++; w=set(n); }
+    while(w > target+0.5 && n > 0   && guard++ < 300){ n--; w=set(n); }
+    if(n < maxN){                       /* قارن الطرفين وخذ الأقرب */
+      var wHi=set(n+1);
+      if(Math.abs(wHi-target) < Math.abs(w-target)){ n++; w=wHi; } else { w=set(n); }
     }
+    var rest=target-w, spaces=(raw.match(/ /g)||[]).length;
+    /* ٣ بكسل لكل مسافة حدٌّ لا يُرى؛ وما زاد يبقى على الكشيدة وحدها */
+    el.style.wordSpacing = (spaces && Math.abs(rest) < spaces*3) ? (rest/spaces).toFixed(3)+'px' : '';
   }
+
   function kashida(poem){
     if(!poem||poem.dataset.k==='1') return;
-    /* مطويّ أو تخطيط لم يستقرّ: لا تُعلَّم منجزة، لتُعاد لاحقًا */
-    if(poem.getBoundingClientRect().width<120) return;
-    var done=false;
+    if(poem.getBoundingClientRect().width<120) return;   /* مطويّ أو لم يستقرّ */
+    var groups=[], ok=false;
     ['.sadr','.ajz'].forEach(function(sel){
       var g=$$(sel,poem);
       if(g.length<2) return;
+      /* قِس قبل أن تجرّد: إن كان القياس فاسدًا لا نلمس النصّ،
+         فيبقى تطويل البناء ظاهرًا بدل أن يُمحى بلا بديل */
+      var cur=g.map(function(el){return el.getBoundingClientRect().width});
+      if(Math.max.apply(null,cur)<60) return;
+      ok=true; groups.push(g);
+    });
+    if(!ok) return;
+    groups.forEach(function(g){
       g.forEach(function(el){
         if(!el.dataset.raw) el.dataset.raw=el.textContent.split(TAT).join('');
         el.textContent=el.dataset.raw;
+        el.style.wordSpacing='';
       });
       var ws=g.map(function(el){return el.getBoundingClientRect().width}),
           target=Math.max.apply(null,ws);
-      if(target<60) return;                 /* عرضٌ غير معقول لشطر: أجّل */
-      done=true;
       g.forEach(function(el,i){ if(target-ws[i]>0.5) fit(el,target) });
     });
-    if(done) poem.dataset.k='1';
+    poem.dataset.k='1';
   }
+
+  var rt;
   function kashidaAll(){
     $$('#fasih .poem').forEach(function(p){ p.dataset.k=''; kashida(p) });
     $$('#idx details[open] .poem').forEach(function(p){ p.dataset.k=''; kashida(p) });
@@ -459,7 +476,16 @@ JS = r"""
   }
   settle(kashidaAll);
   addEventListener('load',function(){ setTimeout(kashidaAll,120) });
-  var rt; addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(kashidaAll,220) });
+  /* التخطيط قد يستقرّ متأخّرًا (خطوط، صور، لسان مخفيّ): راقب الحجم وأعد الحساب */
+  if(window.ResizeObserver){
+    var fs=$('#fasih'), last=0, ro=new ResizeObserver(function(){
+      var w=fs.getBoundingClientRect().width;
+      if(Math.abs(w-last)<4) return;
+      last=w; clearTimeout(rt); rt=setTimeout(kashidaAll,150);
+    });
+    if(fs) ro.observe(fs);
+  }
+  addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(kashidaAll,220) });
   document.addEventListener('toggle',function(ev){
     if(ev.target.tagName==='DETAILS'&&ev.target.open) kashida($('.poem',ev.target));
   },true);
