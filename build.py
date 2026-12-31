@@ -210,7 +210,7 @@ a{color:var(--oud-deep)}
        scrollbar-width:none;-ms-overflow-style:none}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;scroll-snap-align:center}
-.slide .poem{background:var(--cream);border:1px solid rgba(58,44,40,.16);border-radius:6px;
+.slide .poem{background:var(--nab-paper);border:1px solid rgba(58,44,40,.16);border-radius:6px;
              padding:clamp(22px,3.2vw,40px);max-width:none}
 .pager{display:flex;align-items:center;gap:14px;margin-top:clamp(22px,3vw,32px)}
 .pager button{width:46px;height:46px;border-radius:6px;background:transparent;cursor:pointer;
