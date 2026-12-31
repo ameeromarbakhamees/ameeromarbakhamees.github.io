@@ -199,6 +199,7 @@ a{color:var(--oud-deep)}
 .fasih .ajz{align-self:flex-end;color:var(--oud)}
 .nabati .poem{font-size:max(15px,calc(clamp(21px,2.1vw,27px) * var(--fs,1)));line-height:1.8;text-align:center;display:grid;gap:18px}
 .nabati .bayt{gap:2px}
+.nabati .sadr,.nabati .ajz{align-self:center}
 
 /* فصيح */
 .fasih{background:var(--paper)}
@@ -206,7 +207,7 @@ a{color:var(--oud-deep)}
 .fasih .cols{display:grid;grid-template-columns:1fr 320px;gap:clamp(28px,4vw,60px);align-items:start}
 .fasih .cols>*{min-width:0}
 .read-col{min-width:0}
-.track{display:flex;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;gap:clamp(28px,4vw,60px);
+.track{display:flex;width:100%;min-width:0;overflow-x:auto;scroll-snap-type:x mandatory;gap:clamp(28px,4vw,60px);
        scrollbar-width:none;-ms-overflow-style:none}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;scroll-snap-align:center}
@@ -368,6 +369,101 @@ JS = r"""
   var $=function(s,r){return (r||document).querySelector(s)};
   var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
 
+
+  /* ── الكشيدة بالعرض الحقيقي ──
+     البناء يوزّع تطويلًا تقريبيًّا بعدد الحروف (وهو ما يراه من يعطّل JS)،
+     وهنا نُعيد حسابه بقياس العرض الفعلي: الألف ليست بعرض الميم. */
+  var TAT='ـ',
+      NOFWD='اأإآٱدذرزوؤةىء',
+      DIA='ًٌٍَُِّْٰ';
+  function isL(c){return (c>='ء'&&c<='ي')||'ٱپچژگ'.indexOf(c)>-1}
+  function slotsOf(t){
+    var out=[],i,j;
+    for(i=0;i<t.length;i++){
+      if(!isL(t[i])||NOFWD.indexOf(t[i])>-1) continue;
+      j=i+1; while(j<t.length&&DIA.indexOf(t[j])>-1) j++;
+      if(j<t.length&&isL(t[j])&&t[j]!=='ء') out.push(j);
+    }
+    return out;
+  }
+  function spread(n,need,cap){
+    var per=[],c,idx,t; for(c=0;c<n;c++) per.push(0);
+    if(!n||need<=0) return per;
+    for(c=0;c<need;c++){
+      idx=Math.min(n-1,Math.floor(((c+0.5)/need)*n)); t=0;
+      while(per[idx]>=cap&&t<n){idx=(idx+1)%n;t++}
+      if(t>=n) break;
+      per[idx]++;
+    }
+    return per;
+  }
+  function withTat(raw,sl,per){
+    var out=raw,k;
+    for(k=sl.length-1;k>=0;k--) if(per[k]) out=out.slice(0,sl[k])+new Array(per[k]+1).join(TAT)+out.slice(sl[k]);
+    return out;
+  }
+  function fit(el,target){
+    var raw=el.dataset.raw, sl=slotsOf(raw);
+    if(!sl.length) return;
+    var w0=el.getBoundingClientRect().width;
+    if(target-w0<0.5) return;
+    el.textContent=withTat(raw,sl,spread(sl.length,1,6));
+    var unit=el.getBoundingClientRect().width-w0;
+    if(unit<=0.1){el.textContent=raw;return}
+    var n=Math.max(1,Math.round((target-w0)/unit)),it,w;
+    for(it=0;it<5;it++){
+      el.textContent=withTat(raw,sl,spread(sl.length,n,6));
+      w=el.getBoundingClientRect().width;
+      if(Math.abs(w-target)<1.5) return;
+      n+= w<target ? Math.max(1,Math.round((target-w)/unit)) : -Math.max(1,Math.round((w-target)/unit));
+      if(n<=0){el.textContent=raw;return}
+    }
+  }
+  function kashida(poem){
+    if(!poem||poem.dataset.k==='1') return;
+    /* مطويّ أو تخطيط لم يستقرّ: لا تُعلَّم منجزة، لتُعاد لاحقًا */
+    if(poem.getBoundingClientRect().width<120) return;
+    var done=false;
+    ['.sadr','.ajz'].forEach(function(sel){
+      var g=$$(sel,poem);
+      if(g.length<2) return;
+      g.forEach(function(el){
+        if(!el.dataset.raw) el.dataset.raw=el.textContent.split(TAT).join('');
+        el.textContent=el.dataset.raw;
+      });
+      var ws=g.map(function(el){return el.getBoundingClientRect().width}),
+          target=Math.max.apply(null,ws);
+      if(target<60) return;                 /* عرضٌ غير معقول لشطر: أجّل */
+      done=true;
+      g.forEach(function(el,i){ if(target-ws[i]>0.5) fit(el,target) });
+    });
+    if(done) poem.dataset.k='1';
+  }
+  function kashidaAll(){
+    $$('#fasih .poem').forEach(function(p){ p.dataset.k=''; kashida(p) });
+    $$('#idx details[open] .poem').forEach(function(p){ p.dataset.k=''; kashida(p) });
+    /* إن لم يستقرّ التخطيط بعد، أعد المحاولة مرة */
+    if($$('#fasih .poem[data-k="1"]').length < $$('#fasih .poem').length) setTimeout(kashidaAll,700);
+  }
+  /* بعد استقرار التخطيط فعلًا: الخطوط ثم إطارا رسم، وإلا قيس عرضٌ لم يستقرّ */
+  /* كاشيداAll عملية عديمة الأثر عند التكرار: تمسح data-k وتعيد الحساب من data-raw،
+     فنستدعيها من كل مسار. requestAnimationFrame وحده لا يكفي: لا يعمل في لسان مخفيّ. */
+  function settle(fn){
+    if(document.fonts&&document.fonts.ready){
+      document.fonts.ready.then(function(){
+        requestAnimationFrame(function(){ requestAnimationFrame(fn) });
+        setTimeout(fn,120);
+      });
+    }
+    setTimeout(fn,500);
+  }
+  settle(kashidaAll);
+  addEventListener('load',function(){ setTimeout(kashidaAll,120) });
+  var rt; addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(kashidaAll,220) });
+  document.addEventListener('toggle',function(ev){
+    if(ev.target.tagName==='DETAILS'&&ev.target.open) kashida($('.poem',ev.target));
+  },true);
+
   /* فصيح: مقتطف واحد في كل مرة */
   var track=$('#track');
   if(track){
@@ -455,6 +551,7 @@ JS = r"""
       var s=ev.target.closest('summary'); if(!s||!wide.matches) return;
       ev.preventDefault();
       var li=s.closest('.row');
+      kashida($('.poem',li));
       $$('details',idx).forEach(function(d){d.open=false});
       rows.forEach(function(r){r.classList.remove('sel')});
       li.classList.add('sel');
