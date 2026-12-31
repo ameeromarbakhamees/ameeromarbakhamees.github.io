@@ -83,10 +83,9 @@ def stretch(h, target, cap=3):
     return out
 
 def justified(p):
-    """الصدور بطول واحد، والأعجاز بطول واحد — كل شطر بطول الذي فوقه."""
-    t_sadr = max(visual_len(b[0]) for b in p['bayts'])
-    t_ajz  = max(visual_len(b[1]) for b in p['bayts'])
-    return [[stretch(b[0], t_sadr), stretch(b[1], t_ajz)] for b in p['bayts']]
+    """كل أشطر البطاقة بطول واحد: عمودان متساويان في الفصيح، وعمود مرصوص في النبطي."""
+    target = max(visual_len(h) for b in p['bayts'] for h in b)
+    return [[stretch(b[0], target), stretch(b[1], target)] for b in p['bayts']]
 
 # بيت الغلاف وحده: لا شطر فوقه يُحاذى إليه، فلا كشيدة
 COVER_BAYT = COVER_BAYT_RAW
@@ -443,27 +442,21 @@ JS = r"""
   function kashida(poem){
     if(!poem||poem.dataset.k==='1') return;
     if(poem.getBoundingClientRect().width<120) return;   /* مطويّ أو لم يستقرّ */
-    var groups=[], ok=false;
-    ['.sadr','.ajz'].forEach(function(sel){
-      var g=$$(sel,poem);
-      if(g.length<2) return;
-      /* قِس قبل أن تجرّد: إن كان القياس فاسدًا لا نلمس النصّ،
-         فيبقى تطويل البناء ظاهرًا بدل أن يُمحى بلا بديل */
-      var cur=g.map(function(el){return el.getBoundingClientRect().width});
-      if(Math.max.apply(null,cur)<60) return;
-      ok=true; groups.push(g);
+    /* كل أشطر البطاقة مجموعة واحدة بهدف واحد */
+    var g=$$('.sadr,.ajz',poem);
+    if(g.length<2) return;
+    /* قِس قبل أن تجرّد: إن كان القياس فاسدًا لا نلمس النصّ،
+       فيبقى تطويل البناء ظاهرًا بدل أن يُمحى بلا بديل */
+    var cur=g.map(function(el){return el.getBoundingClientRect().width});
+    if(Math.max.apply(null,cur)<60) return;
+    g.forEach(function(el){
+      if(!el.dataset.raw) el.dataset.raw=el.textContent.split(TAT).join('');
+      el.textContent=el.dataset.raw;
+      el.style.wordSpacing='';
     });
-    if(!ok) return;
-    groups.forEach(function(g){
-      g.forEach(function(el){
-        if(!el.dataset.raw) el.dataset.raw=el.textContent.split(TAT).join('');
-        el.textContent=el.dataset.raw;
-        el.style.wordSpacing='';
-      });
-      var ws=g.map(function(el){return el.getBoundingClientRect().width}),
-          target=Math.max.apply(null,ws);
-      g.forEach(function(el,i){ if(target-ws[i]>0.5) fit(el,target) });
-    });
+    var ws=g.map(function(el){return el.getBoundingClientRect().width}),
+        target=Math.max.apply(null,ws);
+    g.forEach(function(el,i){ if(target-ws[i]>0.5) fit(el,target) });
     poem.dataset.k='1';
   }
 
@@ -804,8 +797,8 @@ if __name__ == '__main__':
         (out.count(' more"') == len(nabati) - 12, '12 ظاهرة والباقي مخفيّ فقط'),
         ('ـ' not in json.dumps(poems, ensure_ascii=False), 'البيانات بلا تطويل'),
         ('ـ' in verse, 'الكشيدة مرسومة في الصفحة'),
-        (all(len(set(len(re.sub('[ً-ْٰ]', '', b[i])) for b in justified(p))) == 1
-             for p in poems for i in (0, 1)), 'الصدور بطول واحد والأعجاز بطول واحد'),
+        (all(len(set(len(re.sub('[ً-ْٰ]', '', h)) for b in justified(p) for h in b)) == 1
+             for p in poems), 'كل أشطر البطاقة بطول واحد'),
         (verse.count('&amp;') == 0 and '<' not in verse, 'لا وسم مكسور داخل بيت'),
         ('youtube-nocookie' in out, 'المشغّل عبر youtube-nocookie'),
         ('youtube.com/embed' not in out, 'لا تضمين من يوتيوب قبل الضغط'),
