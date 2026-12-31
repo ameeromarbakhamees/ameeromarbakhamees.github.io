@@ -18,7 +18,7 @@ nabati = sorted([p for p in poems if p['kind'] == 'nabati'], key=lambda p: p['nu
 diwan  = site['diwans'][0]
 
 # بيت الغلاف: من البطاقة f08 كما حدّده أمير
-COVER_BAYT = next(p for p in fasih if p['number'] == 8)['bayts'][1]
+COVER_BAYT_RAW = next(p for p in fasih if p['number'] == 8)['bayts'][1]
 
 HARAKAT = re.compile('[ً-ْـٰ]')
 def norm(s):
@@ -35,6 +35,61 @@ MARKS = re.compile('[ً-ْٰـ]')
 def visual_len(s):
     return len(MARKS.sub('', s))
 
+# ── الكشيدة ──
+# التطويل يُضاف عند العرض فقط. data/poems.json يبقى نظيفًا بلا تطويل،
+# والبحث يتجاهله أصلًا، فالنسخ من الموقع ينسخ الكشيدة كما في البطاقة.
+TATWEEL = 'ـ'
+# حروف لا تتّصل بما بعدها، فلا كشيدة بعدها
+NO_FORWARD = set('ااأإآٱدذرزوؤةىء')
+DIACRITIC = set('ًٌٍَُِّْٰ')
+
+def is_letter(ch):
+    return '\u0621' <= ch <= '\u064A' or ch in 'ٱپچژگ'
+
+def kashida_slots(h):
+    """مواضع صالحة لإدخال التطويل: بعد حرف يتّصل بما بعده، وقبل حرف يتّصل بما قبله."""
+    slots = []
+    for i, ch in enumerate(h):
+        if not is_letter(ch) or ch in NO_FORWARD:
+            continue
+        j = i + 1
+        while j < len(h) and h[j] in DIACRITIC:
+            j += 1
+        if j < len(h) and is_letter(h[j]) and h[j] != 'ء':
+            slots.append(j)          # يُدرج بعد الحرف وحركاته
+    return slots
+
+def stretch(h, target, cap=3):
+    """يمدّ الشطر إلى طول الهدف بالكشيدة، موزّعة على عرض الشطر كلّه."""
+    need = target - visual_len(h)
+    if need <= 0:
+        return h
+    slots = kashida_slots(h)
+    if not slots:
+        return h
+    per = [0] * len(slots)
+    if need <= len(slots):
+        # مواضع متباعدة على طول الشطر لا متجاورة في أوّله
+        for k in range(need):
+            per[int(round((k + 0.5) * len(slots) / need)) - 1 if need > 1 else len(slots) // 2] += 1
+    else:
+        base, extra = divmod(need, len(slots))
+        for i in range(len(slots)):
+            per[i] = min(cap, base + (1 if i < extra else 0))
+    out = h
+    for idx in range(len(slots) - 1, -1, -1):
+        if per[idx]:
+            out = out[:slots[idx]] + TATWEEL * per[idx] + out[slots[idx]:]
+    return out
+
+def justified(p):
+    """أشطر القصيدة كلها بطول واحد."""
+    target = max(visual_len(h) for b in p['bayts'] for h in b)
+    return [[stretch(h, target) for h in b] for b in p['bayts']]
+
+# شطرا الغلاف متساويان كغيرهما
+COVER_BAYT = [stretch(h, max(visual_len(x) for x in COVER_BAYT_RAW)) for h in COVER_BAYT_RAW]
+
 def longest(p):
     return max(visual_len(h) for b in p['bayts'] for h in b)
 
@@ -46,7 +101,7 @@ def scale_for(p, fits):
 def poem_html(p, cls='', fits=None):
     rows = ''.join(
         '<div class="bayt"><span class="sadr">%s</span><span class="ajz">%s</span></div>' % (e(s), e(a))
-        for s, a in p['bayts'])
+        for s, a in justified(p))
     style = ''
     if fits:
         sc = scale_for(p, fits)
@@ -106,8 +161,10 @@ a{color:var(--oud-deep)}
 .cover{background:var(--night);color:var(--cream)}
 .cover .wrap{display:grid;grid-template-columns:1fr minmax(300px,46%);gap:clamp(24px,4vw,56px);
              align-items:center;padding-block:clamp(36px,6vw,78px)}
-.cover h1{margin:0 0 clamp(18px,2.4vw,28px);font-family:var(--ui);font-weight:500;
-          font-size:clamp(20px,1.7vw,26px);line-height:1.5;color:var(--cream);opacity:.85}
+.cover h1{margin:clamp(20px,2.6vw,30px) 0 0;text-align:center;font-family:var(--ui);
+          font-weight:500;font-size:clamp(20px,1.7vw,26px);line-height:1.5;
+          color:var(--cream);opacity:.85}
+.cover .acts{justify-content:center}
 .cover .poem{font-family:var(--disp);font-size:max(15px,calc(clamp(27px,3.7vw,50px) * var(--fs,1)));line-height:1.68;
              display:grid;gap:clamp(8px,1.2vw,16px)}
 .cover .sadr{align-self:flex-start}
@@ -129,6 +186,8 @@ a{color:var(--oud-deep)}
 .sec{padding-block:clamp(40px,6vw,76px)}
 .sec h2{margin:0 0 clamp(22px,3vw,34px);font-family:var(--kufi);font-weight:700;
         font-size:clamp(26px,3vw,40px);line-height:1.3}
+.sec h2+.sub{margin:calc(-1 * clamp(16px,2.2vw,26px)) 0 clamp(22px,3vw,34px);
+             font-size:17px;font-weight:500;color:var(--soft)}
 
 /* البيت */
 .poem{font-family:var(--disp)}
@@ -150,6 +209,8 @@ a{color:var(--oud-deep)}
        scrollbar-width:none;-ms-overflow-style:none}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 100%;scroll-snap-align:center}
+.slide .poem{background:var(--cream);border:1px solid rgba(58,44,40,.16);border-radius:6px;
+             padding:clamp(22px,3.2vw,40px);max-width:none}
 .pager{display:flex;align-items:center;gap:14px;margin-top:clamp(22px,3vw,32px)}
 .pager button{width:46px;height:46px;border-radius:6px;background:transparent;cursor:pointer;
               border:1px solid rgba(58,44,40,.28);color:var(--ink);font-size:21px;line-height:1;
@@ -435,21 +496,20 @@ def build():
     cover = (
       '<section id="cover" class="cover"><div class="wrap">'
       '<div class="text-col">'
-      '<h1>%s</h1>'
       '<div class="poem"%s><div class="bayt"><span class="sadr">%s</span>'
       '<span class="ajz">%s</span></div></div>'
+      '<h1>%s</h1>'
       '<div class="acts">'
-      '<a class="btn btn-fill" href="#buy">اقتنِ الديوان</a>'
       '<a class="btn btn-line" href="%s" target="_blank" rel="noopener">%s%s</a>'
       '</div></div>'
       '<div class="eyes-col">'
       '<img class="eyes" src="hero-eyes.jpg" srcset="hero-eyes-480.jpg 480w, hero-eyes.jpg 820w" '
       'sizes="(max-width:860px) 100vw, 46vw" width="1126" height="912" alt="" fetchpriority="high">'
       '</div></div></section>'
-    ) % (e(site['site']['title']),
-         (' style="--fs:%s"' % round(26.0 / max(visual_len(h) for h in COVER_BAYT), 3))
-           if max(visual_len(h) for h in COVER_BAYT) > 26 else '',
+    ) % ((' style="--fs:%s"' % round(26.0 / max(visual_len(h) for h in COVER_BAYT_RAW), 3))
+           if max(visual_len(h) for h in COVER_BAYT_RAW) > 26 else '',
          e(COVER_BAYT[0]), e(COVER_BAYT[1]),
+         e(site['poet']['name']),
          e(site['whatsapp']['url']), ICON_WA, e(site['whatsapp']['label']))
 
     slides = ''
@@ -474,6 +534,7 @@ def build():
     fasih_sec = (
       '<section id="fasih" class="sec fasih"><div class="wrap">'
       '<h2>فصيح</h2>'
+      '<p class="sub">مقتطفات الديوان الأول</p>'
       '<div class="cols">'
       '<div class="read-col">'
       '<div class="track" id="track" tabindex="0" role="group" aria-label="مقتطفات الديوان">%s</div>'
@@ -568,8 +629,8 @@ def build():
     topbar = ('<header class="topbar"><div class="wrap">'
               '<a class="brand" href="#cover">%s</a>'
               '<nav class="nav" aria-label="أقسام الموقع">'
-              '<a href="#fasih">فصيح</a><a href="#nabati">نبطيّ</a>'
-              '<a href="#ghinai">غنائيّ</a><a href="#poet">الشاعر</a>'
+              '<a href="#poet">الشاعر</a><a href="#fasih">فصيح</a>'
+              '<a href="#nabati">نبطيّ</a><a href="#ghinai">غنائيّ</a>'
               '</nav></div></header>') % e(site['poet']['name'])
 
     # dir="ltr" وإلا وضعت قواعد الاتجاه علامة @ في آخر المعرّف
@@ -578,7 +639,7 @@ def build():
             '</div></footer>') % (e(site['accounts'][0]['url']), e(site['poet']['handle']))
 
     js = 'var POET=' + json.dumps(site['poet']['name'], ensure_ascii=False) + ';' + JS
-    doc = (head + topbar + '<main>' + cover + fasih_sec + nabati_sec + ghinai_sec + poet_sec
+    doc = (head + topbar + '<main>' + cover + poet_sec + fasih_sec + nabati_sec + ghinai_sec
            + '</main>' + foot + '<script>' + js + '</script>\n</body>\n</html>\n')
     io.open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(doc)
     return doc
@@ -596,7 +657,10 @@ if __name__ == '__main__':
          'كل بيت مرسوم مرة، وبيت الغلاف مكرّر'),
         (out.count('<li class="row') == len(nabati), 'كل قصائد النبطي في HTML'),
         (out.count(' more"') == len(nabati) - 12, '12 ظاهرة والباقي مخفيّ فقط'),
-        ('ـ' not in verse, 'لا تطويل في الأبيات'),
+        ('ـ' not in json.dumps(poems, ensure_ascii=False), 'البيانات بلا تطويل'),
+        ('ـ' in verse, 'الكشيدة مرسومة في الصفحة'),
+        (all(len(set(len(re.sub('[ً-ْٰ]', '', h)) for b in justified(p) for h in b)) == 1
+             for p in poems), 'أشطر كل قصيدة متساوية الطول'),
         (verse.count('&amp;') == 0 and '<' not in verse, 'لا وسم مكسور داخل بيت'),
         ('youtube-nocookie' in out, 'المشغّل عبر youtube-nocookie'),
         ('youtube.com/embed' not in out, 'لا تضمين من يوتيوب قبل الضغط'),
