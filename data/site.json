@@ -1,0 +1,105 @@
+{
+  "_": "كل النصوص والروابط منقولة حرفيًّا من الموقع الحالي. تُضاف أغنية أو ديوان هنا دون لمس HTML.",
+  "poet": {
+    "name": "أمير عمر باخميس",
+    "handle": "@ameeromar_1997",
+    "photo": "me.webp",
+    "bio": "أنا أمير عمر باخميس، ابن تريم، وحفيد حضرموت، طبيب وشاعر. تخرجت في كلية الطب بجامعة الفيصل بالرياض عام 2024 م، وكتبت القصيدة في السابعة عشرة من عمري. أكتب كثيرا، أنشر قليلا، وأحب أن أشارك الأصدقاء ملح اللحظة دائما."
+  },
+  "site": {
+    "url": "https://ameeromarbakhamees.github.io/",
+    "title": "شِعر أمير عمر باخميس",
+    "description": "الصفحة الرسمية لأمير عمر باخميس، ابن تريم وحفيد حضرموت، طبيب وشاعر: قصائده بالفصيح والنبطي، وديوانه «ليقرأ الحب في عينيك أكوابه»."
+  },
+  "diwans": [
+    {
+      "id": "diwan-1",
+      "title": "لِيَقرأَ الحبُّ في عَينيكِ أكوابَه",
+      "publisher": "دار كيان",
+      "pages": 82,
+      "year": 2026,
+      "isbn": "9786035162715",
+      "cover": "diwan-cover.jpg",
+      "stores": [
+        {
+          "name": "دار كيان",
+          "edition": "نسخة ورقية",
+          "url": "https://kayanstore.com/product/let-love-read-its-cups-in-your-eyes/"
+        },
+        {
+          "name": "أمازون",
+          "edition": "نسخة ورقية",
+          "url": "https://amzn.eu/d/0g8lEfpX"
+        },
+        {
+          "name": "نون",
+          "edition": "نسخة ورقية",
+          "url": "https://www.noon.com/saudi-ar/product/Z05CC1A93CC616CA2DA1BZ/p/?o=d51f4b5261095dfd"
+        },
+        {
+          "name": "دار كيان",
+          "edition": "نسخة إلكترونية",
+          "url": "https://kayanstore.com/product/let-love-read-in-your-eyes-its-cups-are-electronic/"
+        }
+      ]
+    }
+  ],
+  "songs": [
+    {
+      "title": "كيف الحال",
+      "youtube": "waX4lwUBofg"
+    },
+    {
+      "title": "نحيا بالخير",
+      "youtube": "uBndlUrMogs"
+    },
+    {
+      "title": "أحسّ",
+      "youtube": "_wFNsR_iS7w"
+    },
+    {
+      "title": "كيف حالك",
+      "youtube": "2GNtyminqXs"
+    }
+  ],
+  "accounts": [
+    {
+      "name": "إنستغرام",
+      "url": "https://www.instagram.com/ameeromar_1997"
+    },
+    {
+      "name": "إكس",
+      "url": "https://x.com/ameeromar_1997"
+    },
+    {
+      "name": "تيك توك",
+      "url": "https://www.tiktok.com/@ameeromar_1997"
+    },
+    {
+      "name": "يوتيوب",
+      "url": "https://www.youtube.com/@ameeromar_1997"
+    },
+    {
+      "name": "سناب شات",
+      "url": "https://www.snapchat.com/add/ameeromar_1997"
+    },
+    {
+      "name": "فيسبوك",
+      "url": "https://www.facebook.com/AmeerOmarSalem"
+    }
+  ],
+  "whatsapp": {
+    "label": "قناة الشِّعر على واتساب",
+    "url": "https://whatsapp.com/channel/0029VbE1q2SH5JLrceDlO62h"
+  },
+  "playlists": [
+    {
+      "kind": "fasih",
+      "url": "https://www.youtube.com/playlist?list=PLG1rp3Au9a5c"
+    },
+    {
+      "kind": "nabati",
+      "url": "https://www.youtube.com/playlist?list=PLWTNG9Gf1wjc"
+    }
+  ]
+}
