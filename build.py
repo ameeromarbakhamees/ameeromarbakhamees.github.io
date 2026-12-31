@@ -711,6 +711,7 @@ def poem_page(p, prev_p, next_p):
       '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
       '<title>%s</title>\n<meta name="description" content="%s">\n'
       '<link rel="canonical" href="%s">\n'
+      '%s%s'
       '<link rel="preload" href="../../fonts/amiri-400-arabic.woff2" as="font" type="font/woff2" crossorigin>\n'
       '<style>%s%s%s</style>\n'
       '<script>document.documentElement.className="js"</script>\n'
@@ -729,7 +730,9 @@ def poem_page(p, prev_p, next_p):
       '<footer class="foot"><div class="pwrap" style="padding-block:28px 34px;text-align:center">'
       '<a href="%s" target="_blank" rel="noopener" dir="ltr">%s</a></div></footer>\n'
       '<script>%s</script>\n</body>\n</html>\n'
-    ) % (e(title), e(desc), e(url), fonts_css('../../'), CSS, PAGE_CSS,
+    ) % (e(title), e(desc), e(url),
+         social_meta(title, desc, url, site['site']['url'] + 'og/%s.jpg' % p['id'], 'article'),
+         icons('../../'), fonts_css('../../'), CSS, PAGE_CSS,
          kind, e(site['poet']['name']), kind, kind,
          '<div class="poem">%s</div>' % ''.join(
              '<div class="bayt"><span class="sadr">%s</span><span class="ajz">%s</span></div>'
@@ -766,6 +769,81 @@ PAGE_JS = r"""
   });
 })();
 """
+
+# ───────────────── وسوم المشاركة والبيانات المنظمة ─────────────────
+def social_meta(title, desc, url, image, kind='website'):
+    return (
+      '<meta property="og:type" content="%s">\n'
+      '<meta property="og:title" content="%s">\n'
+      '<meta property="og:description" content="%s">\n'
+      '<meta property="og:url" content="%s">\n'
+      '<meta property="og:image" content="%s">\n'
+      '<meta property="og:image:width" content="1200">\n'
+      '<meta property="og:image:height" content="630">\n'
+      '<meta property="og:site_name" content="%s">\n'
+      '<meta property="og:locale" content="ar_SA">\n'
+      '<meta name="twitter:card" content="summary_large_image">\n'
+      '<meta name="twitter:title" content="%s">\n'
+      '<meta name="twitter:description" content="%s">\n'
+      '<meta name="twitter:image" content="%s">\n'
+    ) % (kind, e(title), e(desc), e(url), e(image),
+         e(site['site']['title']), e(title), e(desc), e(image))
+
+def icons(base=''):
+    return ('<link rel="icon" href="%sicon.svg" type="image/svg+xml">\n'
+            '<link rel="apple-touch-icon" href="%sicon-180.png">\n') % (base, base)
+
+def jsonld():
+    person = {
+      "@context": "https://schema.org", "@type": "Person",
+      "name": site['poet']['name'], "url": site['site']['url'],
+      "image": site['site']['url'] + 'me.webp',
+      "jobTitle": "شاعر",
+      "sameAs": [a['url'] for a in site['accounts']],
+    }
+    book = {
+      "@context": "https://schema.org", "@type": "Book",
+      "name": diwan['title'], "author": {"@type": "Person", "name": site['poet']['name']},
+      "publisher": {"@type": "Organization", "name": diwan['publisher']},
+      "numberOfPages": diwan['pages'], "datePublished": str(diwan['year']),
+      "isbn": diwan['isbn'], "inLanguage": "ar",
+      "image": site['site']['url'] + 'diwan-cover.jpg',
+      "offers": [{"@type": "Offer", "url": st['url'], "availability":
+                  "https://schema.org/InStock"} for st in diwan['stores']],
+    }
+    return ''.join('<script type="application/ld+json">%s</script>\n'
+                   % json.dumps(x, ensure_ascii=False) for x in (person, book))
+
+def sitemap():
+    urls = [site['site']['url']] + [site['site']['url'] + url_of(p) for p in fasih + nabati]
+    body = ''.join('  <url><loc>%s</loc></url>\n' % e(u) for u in urls)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s</urlset>\n' % body)
+
+def robots():
+    return 'User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n' % site['site']['url']
+
+
+def page_404():
+    """صفحة بأسلوب الموقع، بنصّ من أمير وحده."""
+    return (
+      '<!doctype html>\n<html lang="ar" dir="rtl">\n<head>\n'
+      '<meta charset="utf-8">\n'
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
+      '<title>%s</title>\n'
+      '<meta name="robots" content="noindex">\n'
+      '%s'
+      '<style>%s%s'
+      'body{min-height:100vh;display:grid;align-content:center;justify-items:center;gap:26px;'
+      'background:var(--night);color:var(--cream);text-align:center;padding:30px}'
+      '.n{font-family:var(--disp);font-weight:700;font-size:clamp(60px,12vw,120px);line-height:1;'
+      'color:var(--ajz-night)}</style>\n'
+      '</head>\n<body>\n'
+      '<p class="n">404</p>\n'
+      '<a class="btn btn-fill" href="/">%s</a>\n'
+      '</body>\n</html>\n'
+    ) % (e(site['site']['title']), icons(), FONTS, CSS, e(site['site']['title']))
+
 
 def build():
     cover = (
@@ -897,11 +975,15 @@ def build():
       '<title>%s</title>\n'
       '<meta name="description" content="%s">\n'
       '<link rel="canonical" href="%s">\n'
+      '%s%s%s'
       '<link rel="preload" href="fonts/amiri-400-arabic.woff2" as="font" type="font/woff2" crossorigin>\n'
       '<style>%s%s</style>\n'
       '<script>document.documentElement.className="js"</script>\n'
       '</head>\n<body>\n'
-    ) % (e(site['site']['title']), e(site['site']['description']), e(site['site']['url']), FONTS, CSS)
+    ) % (e(site['site']['title']), e(site['site']['description']), e(site['site']['url']),
+         social_meta(site['site']['title'], site['site']['description'],
+                     site['site']['url'], site['site']['url'] + 'og.jpg'),
+         icons(), jsonld(), FONTS, CSS)
 
     topbar = ('<header class="topbar"><div class="wrap">'
               '<a class="brand" href="#cover">%s</a>'
@@ -936,6 +1018,10 @@ def build():
             os.makedirs(d, exist_ok=True)
             io.open(os.path.join(d, 'index.html'), 'w', encoding='utf-8').write(html_doc)
             n_pages += 1
+
+    io.open(os.path.join(ROOT, 'sitemap.xml'), 'w', encoding='utf-8').write(sitemap())
+    io.open(os.path.join(ROOT, 'robots.txt'), 'w', encoding='utf-8').write(robots())
+    io.open(os.path.join(ROOT, '404.html'), 'w', encoding='utf-8').write(page_404())
     return doc, n_pages
 
 

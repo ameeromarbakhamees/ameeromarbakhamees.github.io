@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ameeromarbakhamees.github.io/sitemap.xml
