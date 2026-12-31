@@ -520,7 +520,13 @@ JS = r"""
   }
   addEventListener('resize',function(){ clearTimeout(rt); rt=setTimeout(kashidaAll,220) });
   document.addEventListener('toggle',function(ev){
-    if(ev.target.tagName==='DETAILS'&&ev.target.open) kashida($('.poem',ev.target));
+    if(ev.target.tagName!=='DETAILS'||!ev.target.open) return;
+    kashida($('.poem',ev.target));
+    /* الجوال يفتح المقطع في مكانه: ندفع حالة ليعيده زر الرجوع
+       بدل أن يُخرج الزائر من الموقع */
+    var li=ev.target.closest('.row');
+    if(li && li.dataset.u && !matchMedia('(min-width:901px)').matches && history.pushState)
+      history.pushState({n:li.dataset.n},'',li.dataset.u);
   },true);
 
   /* فصيح: مقتطف واحد في كل مرة */
