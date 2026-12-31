@@ -492,11 +492,22 @@ JS = r"""
   }
 
   var rt;
+  /* قصيدة واحدة في كل مهمة: عشرٌ دفعةً واحدة تحجز المعالج ربع ثانية،
+     وهو ما يرصده Lighthouse مهمةً طويلة. */
+  var idle = window.requestIdleCallback || function(fn){ return setTimeout(fn,0) };
   function kashidaAll(){
-    $$('#fasih .poem').forEach(function(p){ p.dataset.k=''; kashida(p) });
-    $$('#idx details[open] .poem').forEach(function(p){ p.dataset.k=''; kashida(p) });
-    /* إن لم يستقرّ التخطيط بعد، أعد المحاولة مرة */
-    if($$('#fasih .poem[data-k="1"]').length < $$('#fasih .poem').length) setTimeout(kashidaAll,700);
+    var queue = $$('#fasih .poem').concat($$('#idx details[open] .poem'));
+    queue.forEach(function(p){ p.dataset.k='' });
+    var i = 0;
+    (function step(){
+      if(i >= queue.length){
+        var done = $$('#fasih .poem[data-k="1"]').length;
+        if(done < $$('#fasih .poem').length) setTimeout(kashidaAll,700);
+        return;
+      }
+      kashida(queue[i++]);
+      idle(step);
+    })();
   }
   /* بعد استقرار التخطيط فعلًا: الخطوط ثم إطارا رسم، وإلا قيس عرضٌ لم يستقرّ */
   /* كاشيداAll عملية عديمة الأثر عند التكرار: تمسح data-k وتعيد الحساب من data-raw،
@@ -528,7 +539,7 @@ JS = r"""
   if(fs && 'IntersectionObserver' in window){
     var io2=new IntersectionObserver(function(es){
       if(es[0].isIntersecting){ io2.disconnect(); begin() }
-    },{rootMargin:'400px'});
+    },{rootMargin:'120px'});
     io2.observe(fs);
     setTimeout(begin, 2500);          /* احتياط إن لم يمرّر الزائر أو تعطّل المراقب */
     ['pointerdown','keydown','wheel'].forEach(function(ev){
